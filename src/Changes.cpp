@@ -312,7 +312,12 @@ void Changes::stage(qint64 line)
     );
 }
 
-void Changes::compareWith(bool head)
+QWindow *Changes::focusWindow() const
+{
+    return QGuiApplication::focusWindow();
+}
+
+void Changes::compareWith(const QString &revision)
 {
     sdk::Workspace *const workspace{sdk::Workspace::shared()};
     const sdk::DocumentRef *const document{workspace != nullptr ? workspace->activeDocument() : nullptr};
@@ -321,9 +326,15 @@ void Changes::compareWith(bool head)
     }
     const QUrl file{document->url()};
     const QString text{document->text()};
-    const QString base{head ? QStringLiteral("HEAD") : tr("Index")};
+    const QString ref{revision.trimmed()};
+    // Not an option of git's.
+    if (ref.startsWith(u'-')) {
+        emit failed(tr("“%1” is not a revision.").arg(ref));
+        return;
+    }
+    const QString base{ref.isEmpty() ? tr("Index") : ref};
     // "./": the path from the folder git runs in.
-    const QString blob{(head ? QStringLiteral("HEAD:./") : QStringLiteral(":./")) + file.fileName()};
+    const QString blob{ref + QStringLiteral(":./") + file.fileName()};
     const QPointer<sdk::Workspace> shown{workspace};
     m_git.run(
         folderOf(*document),

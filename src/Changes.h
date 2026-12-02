@@ -7,6 +7,7 @@
 #include <QPointer>
 #include <QTimer>
 #include <QVariantMap>
+#include <QWindow>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include <vector>
@@ -51,9 +52,11 @@ public:
     // The active document's whole text into the index, as edited (unsaved
     // lines too, as a change's Stage), new files added.
     Q_INVOKABLE void stageFile();
-    // The active document as edited against its file in HEAD (else the
-    // index), side by side in Kode's DiffView.
-    Q_INVOKABLE void compareWith(bool head);
+    // The active document as edited against its file at `revision` (a
+    // branch, tag or commit; empty: the index), side by side in Kode's DiffView.
+    Q_INVOKABLE void compareWith(const QString &revision);
+    // The window in front, for a prompt's sheet.
+    Q_INVOKABLE [[nodiscard]] QWindow *focusWindow() const;
 
 signals:
     void optionsChanged();

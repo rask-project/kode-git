@@ -19,8 +19,9 @@ stages marked as done.
   mark shows the index's lines, with Revert and Stage (that change alone);
   Navigate > Next/Previous Change (⌥F5, ⌥⇧F5). Stage File, in the editor's
   right-click menu, stages the whole file as edited (unsaved lines too).
-  Compare with HEAD and Compare with Index, there too, show the document as
-  edited beside git's version in Kode's side-by-side view.
+  Compare with HEAD, Compare with Index and Compare With… (a branch, tag or
+  commit), there too, show the document as edited beside git's version in
+  Kode's side-by-side view, the changed words marked.
 - **The Git page** (the sidebar's Git, beside Files, in a repository only; ⌘2 or ⌃⇧G; the files changed counted on its button): Commit… (the
   message in a native sheet: Return breaks the line, ⌘↩ commits; with
   nothing staged it offers Commit All), Amend and Sign Off in its menu; the changed files by group (Merge Changes,

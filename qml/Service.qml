@@ -2,6 +2,8 @@ pragma ComponentBehavior: Bound
 
 import QtQml
 
+import Rask.Dialogs
+
 import Kode.Sdk
 import KodePlugins.Git
 
@@ -68,12 +70,36 @@ PluginService {
 
     Command {
         name: "git.compareWithHead"
-        onTriggered: changed.compareWith(true)
+        onTriggered: changed.compareWith("HEAD")
     }
 
     Command {
         name: "git.compareWithIndex"
-        onTriggered: changed.compareWith(false)
+        onTriggered: changed.compareWith("")
+    }
+
+    Command {
+        name: "git.compareWith"
+        onTriggered: {
+            revisionPrompt.window = changed.focusWindow();
+            // After the menu that asked for it has gone: the sheet then becomes key.
+            Qt.callLater(revisionPrompt.open);
+        }
+    }
+
+    // Compare With…'s revision; the last one asked offered again.
+    TextPrompt {
+        id: revisionPrompt
+
+        text: qsTr("Compare With")
+        informativeText: qsTr("A branch, a tag or a commit (HEAD~1, main, v1.0).")
+        value: "HEAD~1"
+        buttons: [qsTr("Compare"), qsTr("Cancel")]
+        onFinished: (button, value) => {
+            revisionPrompt.value = value;
+            if (button === 0 && value.trim() !== "")
+                changed.compareWith(value);
+        }
     }
 
     // Stage File's failure, for a moment.
