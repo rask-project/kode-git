@@ -2,7 +2,7 @@
   "id": "git",
   "name": "Git",
   "version": "0.1.0",
-  "description": "Who changed each line (blame, as GitLens), the branch in the status bar; the changes, commits, worktrees and history to come.",
+  "description": "Who changed each line (blame, as GitLens), a Git page to stage and commit, the changed lines in the gutter, the files' status in the tree, the branch in the status bar; worktrees and history to come.",
   "repository": "https://github.com/rask-project/kode-git",
   "license": "MIT",
   "sdk": "1.6",
@@ -11,17 +11,22 @@
   "service": "Service",
   "activation": {
     "folderContains": [".git"],
-    "commands": ["git.toggleFileBlame", "git.toggleLineBlame"]
+    "commands": ["git.toggleFileBlame", "git.toggleLineBlame", "git.stageFile"]
   },
   "contributes": {
     "commands": [
       { "id": "git.toggleFileBlame", "title": "Toggle File Blame", "icon": "person.text.rectangle", "menu": "View", "shortcut": "Ctrl+Alt+Meta+B" },
-      { "id": "git.toggleLineBlame", "title": "Toggle Line Blame", "icon": "text.badge.person", "menu": "View" }
+      { "id": "git.toggleLineBlame", "title": "Toggle Line Blame", "icon": "text.badge.person", "menu": "View" },
+      { "id": "git.stageFile", "title": "Stage File", "icon": "plus.circle", "menu": "editor/context" }
+    ],
+    "sidebarPages": [
+      { "component": "GitPage", "title": "Git", "icon": "arrow.triangle.branch" }
     ],
     "statusItems": [
       { "component": "BranchItem" }
     ],
     "settings": [
+      { "key": "gutterChanges", "title": "Changed lines in the gutter", "type": "bool", "default": true },
       { "key": "lineBlame", "title": "Who changed the caret's line, after it", "type": "bool", "default": true },
       { "key": "ignoreWhitespace", "title": "Blame ignores whitespace changes", "type": "bool", "default": true }
     ]

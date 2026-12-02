@@ -1,5 +1,9 @@
 #include "BranchStatus.h"
 
+#include "Events.h"
+
+#include <Kode/Sdk/Files.h>
+#include <Kode/Sdk/Types.h>
 #include <Kode/Sdk/Workspace.h>
 
 #include <QGuiApplication>
@@ -12,31 +16,13 @@ BranchStatus::BranchStatus(QObject *parent) : QObject{parent}
     constexpr qint32 settle{100};
     m_refresh.setSingleShot(true);
     m_refresh.setInterval(settle);
-    connect(&m_refresh, &QTimer::timeout, this, [this] {
-        if (m_folder.isEmpty()) {
-            return;
-        }
-        const QUrl folder{m_folder};
-        m_git.run(
-            m_folder,
-            {QStringLiteral("status"),
-             QStringLiteral("--porcelain=v2"),
-             QStringLiteral("--branch"),
-             QStringLiteral("--untracked-files=no")},
-            {},
-            [this, folder](const Git::Result &result) {
-                if (folder != m_folder) {
-                    return;
-                }
-                m_branch = result.ok() ? parseBranch(result.output) : Branch{};
-                emit changed();
-            }
-        );
-    });
+    connect(&m_refresh, &QTimer::timeout, this, &BranchStatus::read);
     if (sdk::Workspace const *const workspace{sdk::Workspace::shared()}) {
         connect(workspace, &sdk::Workspace::documentSaved, this, &BranchStatus::refresh);
         connect(workspace, &sdk::Workspace::activeDocumentChanged, this, &BranchStatus::refresh);
     }
+    connect(&Events::shared(), &Events::indexChanged, this, &BranchStatus::refresh);
+    connect(&Events::shared(), &Events::headChanged, this, &BranchStatus::refresh);
     connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
         if (state == Qt::ApplicationActive) {
             refresh();
@@ -44,12 +30,19 @@ BranchStatus::BranchStatus(QObject *parent) : QObject{parent}
     });
 }
 
+BranchStatus::~BranchStatus()
+{
+    decorate({});
+}
+
 void BranchStatus::setFolder(const QUrl &folder)
 {
     if (folder == m_folder) {
         return;
     }
+    decorate({});
     m_folder = folder;
+    m_root.clear();
     m_branch = {};
     emit folderChanged();
     emit changed();
@@ -59,6 +52,80 @@ void BranchStatus::setFolder(const QUrl &folder)
 void BranchStatus::refresh()
 {
     m_refresh.start();
+}
+
+void BranchStatus::read()
+{
+    if (m_folder.isEmpty()) {
+        return;
+    }
+    const QUrl folder{m_folder};
+    const auto status{[this, folder] {
+        m_git.run(
+            folder,
+            {QStringLiteral("status"),
+             QStringLiteral("--porcelain=v2"),
+             QStringLiteral("--branch"),
+             QStringLiteral("-z"),
+             QStringLiteral("--untracked-files=normal"),
+             QStringLiteral("--ignored")},
+            {},
+            [this, folder](const Git::Result &result) {
+                if (folder != m_folder) {
+                    return;
+                }
+                const Status status{result.ok() ? parseStatus(result.output) : Status{}};
+                m_branch = status.branch;
+                decorate(status.files);
+                emit changed();
+            }
+        );
+    }};
+    if (!m_root.isEmpty()) {
+        status();
+        return;
+    }
+    m_git.run(
+        folder,
+        {QStringLiteral("rev-parse"), QStringLiteral("--show-toplevel")},
+        {},
+        [this, folder, status](const Git::Result &root) {
+            if (folder != m_folder || !root.ok()) {
+                return;
+            }
+            m_root = folder;
+            m_root.setPath(QString::fromUtf8(root.output).trimmed());
+            status();
+        }
+    );
+}
+
+void BranchStatus::decorate(const QList<FileState> &files)
+{
+    if (m_root.isEmpty()) {
+        return;
+    }
+    QList<sdk::FileDecoration> decorations;
+    decorations.reserve(files.size());
+    // The strongest first: a folder's dot takes its first file's color.
+    QList<FileState> ordered{files};
+    std::ranges::stable_sort(ordered, {}, [](const FileState &file) {
+        return file.kind == FileState::Kind::Conflicted ? 0 : (file.kind == FileState::Kind::Modified ? 1 : 2);
+    });
+    for (const FileState &file : ordered) {
+        const Look look{lookOf(file.kind)};
+        QString path{file.path};
+        if (path.endsWith(u'/')) {
+            path.chop(1);
+        }
+        decorations.append({
+            .path = path,
+            .letter = look.letter,
+            .color = look.color,
+            .flags = file.kind == FileState::Kind::Ignored ? sdk::FileDecoration::Dimmed : 0U,
+        });
+    }
+    sdk::Files::decorate(m_root, decorations);
 }
 
 } // namespace kode::plugins::git

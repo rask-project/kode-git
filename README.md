@@ -2,8 +2,9 @@
 
 Git in [Kode](https://rask-project.github.io/kode/), by running the user's
 `git` (here, or on a host for an ssh:// folder): who changed each line, as
-GitLens, and the window's branch in the status bar; the changes, commits,
-worktrees and history to come. Kode's `docs/GIT.md` is the plan, its
+GitLens, the changed lines in the gutter, the files' status in the tree and
+the window's branch in the status bar; commits, worktrees and history to
+come. Kode's `docs/GIT.md` is the plan, its
 stages marked as done.
 
 - **Line blame**: after the caret's line, who changed it, when and why
@@ -13,6 +14,20 @@ stages marked as done.
   numbers with each line's date and author, a bar colored by age.
 - **The commit**: over a label, its author, date, whole message, hash (a
   click copies it) and its page on GitHub, GitLab or Bitbucket.
+- **Changed lines** in the gutter, against the index as you type: added
+  (green), changed (blue), removed (a red mark between lines). A click on a
+  mark shows the index's lines, with Revert and Stage (that change alone);
+  Navigate > Next/Previous Change (⌥F5, ⌥⇧F5). Stage File, in the editor's
+  right-click menu, stages the whole file as edited (unsaved lines too).
+- **The Git page** (the sidebar's Git, beside Files; ⌘2): Commit… (the
+  message in a native sheet: Return breaks the line, ⌘↩ commits; with
+  nothing staged it offers Commit All), Amend and Sign Off in its menu; the changed files by group (Merge Changes,
+  Staged, Changes, Untracked), each staged (+), unstaged (−) or discarded
+  (asked; an untracked file goes to the Trash), on its own or by group; a
+  click opens the file.
+- **The tree**: each changed file's letter and color (M modified, A added,
+  U untracked, R renamed, D deleted, ! conflicted), a dot on the folders
+  above them, ignored files dimmed.
 - **The branch** in the status bar: its name (the commit when detached), a
   dot while the work tree has changes, ↑ ahead and ↓ behind its upstream.
 
@@ -51,18 +66,29 @@ publishes the zip and its SHA-256 on a GitHub Release.
 
 - `kode-plugin.json`: the manifest. It activates in a folder with a `.git`
   or on its commands; the service is `qml/Service.qml`, the status item
-  `qml/BranchItem.qml`.
+  `qml/BranchItem.qml`, the sidebar page `qml/GitPage.qml`.
 - `qml/Service.qml`: the `Blamer`, its tip (`qml/BlameTip.qml`), the
-  commands and the settings.
+  `Changes` and theirs (`qml/ChangeTip.qml`), the commands and the settings.
 - `src/Git`: `git` run through the SDK's `Process` (`core.quotepath=off`,
   no prompts), its output and exit code to a callback.
 - `src/Blamer`: blames the active document (again when saved, when Kode
   comes back to the front, when a setting changes) and gives Kode its
   labels (`DocumentRef.setLabels()`); a commit's details for the tip.
-- `src/BranchStatus`: a folder's branch (`git status --porcelain=v2
-  --branch`).
-- `src/Blame`, `src/Status`: the parsers and the labels' text, colors and
-  links, pure functions the tests reach (`git_core`).
+- `src/Changes`: the documents' changed lines (`git show :path`, then the
+  SDK's `Diff::lines()` a moment after each edit) as gutter marks
+  (`DocumentRef.setMarks()`); Revert (one undo step) and Stage (`git apply
+  --cached`, with the index's lines around it as context: an index changed
+  meanwhile refuses it).
+- `src/BranchStatus`: a folder's branch and its files' states (`git status
+  --porcelain=v2 --branch -z --ignored`), the tree's through
+  `Files::decorate()`.
+- `src/Repository`: the Git page's model: the files by group (`src/Groups`),
+  stage, unstage, discard and commit, paths on stdin.
+- `src/Events`: what the plugin changed (a change staged), for the rest to
+  read again.
+- `src/Blame`, `src/Groups`, `src/Hunks`, `src/Status`: the parsers, marks
+  and patches and the labels' text, colors and links, pure functions the
+  tests reach (`git_core`).
 - `tests/tst_git.cpp`: their tests.
 - `tools/fetch-sdk.sh`: Kode's SDK from its releases.
 - `.github/workflows/`: `ci.yml` (build, tests, qmllint, the zip as an

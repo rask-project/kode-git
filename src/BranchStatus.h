@@ -13,8 +13,9 @@ namespace kode::plugins::git
 
 // A folder's branch, as the status bar shows it: its name (the commit when
 // detached), ahead and behind its upstream, whether the work tree has
-// changes. Read again when the folder changes, a document is saved or
-// becomes active, and Kode comes back to the front.
+// changes; and its files' states in the sidebar's tree (Files::decorate()).
+// Read again when the folder changes, a document is saved or becomes
+// active, a change is staged, and Kode comes back to the front.
 class BranchStatus : public QObject
 {
     Q_OBJECT
@@ -30,6 +31,11 @@ class BranchStatus : public QObject
     Q_PROPERTY(bool hasChanges READ hasChanges NOTIFY changed)
 public:
     explicit BranchStatus(QObject *parent = nullptr);
+    ~BranchStatus() override;
+    BranchStatus(const BranchStatus &) = delete;
+    BranchStatus &operator=(const BranchStatus &) = delete;
+    BranchStatus(BranchStatus &&) = delete;
+    BranchStatus &operator=(BranchStatus &&) = delete;
 
     [[nodiscard]] QUrl folder() const { return m_folder; }
     void setFolder(const QUrl &folder);
@@ -48,10 +54,15 @@ signals:
     void changed();
 
 private:
+    void read();
+    void decorate(const QList<FileState> &files);
+
     Git m_git;
     // Several reasons at once read it once.
     QTimer m_refresh;
     QUrl m_folder;
+    // The repository's root, once known; its tree decorated.
+    QUrl m_root;
     Branch m_branch;
 };
 

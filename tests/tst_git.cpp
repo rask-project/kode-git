@@ -1,4 +1,6 @@
 #include "Blame.h"
+#include "Groups.h"
+#include "Hunks.h"
 #include "Status.h"
 
 #include <QTest>
@@ -16,7 +18,10 @@ private slots:
     void writesLabels();
     void linksCommitsOnTheirSite();
     void colorsByAge();
-    void readsTheBranch();
+    void readsTheStatus();
+    void marksChanges();
+    void patchesOneChange();
+    void groupsTheChanges();
 };
 
 namespace
@@ -154,27 +159,148 @@ void TestGit::colorsByAge()
     QCOMPARE(ageColor(5, 5, 5), u"#ff9f0a"_s);
 }
 
-void TestGit::readsTheBranch()
+void TestGit::readsTheStatus()
 {
-    const Branch branch{parseBranch("# branch.oid 1234567890abcdef\n"
-                                    "# branch.head feature/blame\n"
-                                    "# branch.upstream origin/feature/blame\n"
-                                    "# branch.ab +2 -1\n"
-                                    "1 .M N... 100644 100644 100644 aaa bbb src/a.cpp\n")};
-    QCOMPARE(branch.name, u"feature/blame"_s);
-    QCOMPARE(branch.ahead, 2);
-    QCOMPARE(branch.behind, 1);
-    QVERIFY(branch.hasUpstream());
-    QVERIFY(branch.hasChanges());
-    QVERIFY(!branch.detached());
+    const QByteArray porcelain{"# branch.oid 1234567890abcdef\0"
+                               "# branch.head feature/blame\0"
+                               "# branch.upstream origin/feature/blame\0"
+                               "# branch.ab +2 -1\0"
+                               "1 .M N... 100644 100644 100644 aaa bbb src/a file.cpp\0"
+                               "1 A. N... 000000 100644 100644 000 ccc src/new.cpp\0"
+                               "2 R. N... 100644 100644 100644 ddd ddd R100 src/moved.cpp\0src/old.cpp\0"
+                               "u UU N... 100644 100644 100644 100644 e1 e2 e3 src/both.cpp\0"
+                               "? notes.txt\0"
+                               "! build/\0"_ba};
+    const Status status{parseStatus(porcelain)};
+    QCOMPARE(status.branch.name, u"feature/blame"_s);
+    QCOMPARE(status.branch.ahead, 2);
+    QCOMPARE(status.branch.behind, 1);
+    QVERIFY(status.branch.hasUpstream());
+    QVERIFY(status.branch.hasChanges());
+    QVERIFY(!status.branch.detached());
+    QCOMPARE(status.files.size(), 6);
+    QCOMPARE(status.files.at(0).path, u"src/a file.cpp"_s);
+    QCOMPARE(status.files.at(0).kind, FileState::Kind::Modified);
+    QCOMPARE(status.files.at(1).kind, FileState::Kind::Added);
+    // A rename's original path is not a file of its own.
+    QCOMPARE(status.files.at(2).path, u"src/moved.cpp"_s);
+    QCOMPARE(status.files.at(2).kind, FileState::Kind::Renamed);
+    QCOMPARE(status.files.at(3).path, u"src/both.cpp"_s);
+    QCOMPARE(status.files.at(3).kind, FileState::Kind::Conflicted);
+    QCOMPARE(status.files.at(4).kind, FileState::Kind::Untracked);
+    QCOMPARE(status.files.at(5).path, u"build/"_s);
+    QCOMPARE(status.files.at(5).kind, FileState::Kind::Ignored);
+    QCOMPARE(status.files.at(0).staged, '.');
+    QCOMPARE(status.files.at(0).unstaged, 'M');
+    QVERIFY(!status.files.at(0).isStaged());
+    QVERIFY(status.files.at(1).isStaged());
+    QVERIFY(!status.files.at(3).isStaged());
+    QVERIFY(!status.files.at(4).isUnstaged());
+    QVERIFY(!status.branch.noCommits());
+    QCOMPARE(lookOf(FileState::Kind::Modified).letter, u"M"_s);
+    QVERIFY(lookOf(FileState::Kind::Ignored).letter.isEmpty());
 
-    const Branch detached{parseBranch("# branch.oid 1234567890abcdef\n# branch.head (detached)\n")};
-    QVERIFY(detached.detached());
-    QCOMPARE(detached.name, u"1234567"_s);
-    QVERIFY(!detached.hasUpstream());
-    QVERIFY(!detached.hasChanges());
+    const QByteArray detachedOutput{"# branch.oid 1234567890abcdef\0# branch.head (detached)\0! build/\0"_ba};
+    const Status detached{parseStatus(detachedOutput)};
+    QVERIFY(detached.branch.detached());
+    QCOMPARE(detached.branch.name, u"1234567"_s);
+    // Ignored files are no changes.
+    QVERIFY(!detached.branch.hasChanges());
+    QVERIFY(parseStatus("").branch.name.isEmpty());
+}
 
-    QVERIFY(parseBranch("").name.isEmpty());
+void TestGit::marksChanges()
+{
+    // Line 1 changed, lines 3-4 added, a line removed before 6, two after the last (7 lines).
+    const QList<Hunk> hunks{
+        {.before = 1, .beforeCount = 1, .after = 1, .afterCount = 1},
+        {.before = 3, .beforeCount = 0, .after = 3, .afterCount = 2},
+        {.before = 4, .beforeCount = 1, .after = 6, .afterCount = 0},
+        {.before = 8, .beforeCount = 2, .after = 7, .afterCount = 0},
+    };
+    const QList<Mark> marks{marksOf(hunks, 7)};
+    QCOMPARE(marks.size(), 4);
+    QCOMPARE(marks.at(0).kind, Mark::Changed);
+    QCOMPARE(marks.at(1).kind, Mark::Added);
+    QCOMPARE(marks.at(1).count, 2);
+    QCOMPARE(marks.at(2).kind, Mark::RemovedAbove);
+    QCOMPARE(marks.at(2).line, 6);
+    QCOMPARE(marks.at(3).kind, Mark::RemovedBelow);
+    QCOMPARE(marks.at(3).line, 6);
+
+    QCOMPARE(hunkAt(hunks, 4, 7), 1);
+    QCOMPARE(hunkAt(hunks, 2, 7), -1);
+    QCOMPARE(hunkAt(hunks, 1, 7), 0);
+    QCOMPARE(linesOf(u"a\nb"_s), (QStringList{u"a\n"_s, u"b"_s}));
+}
+
+void TestGit::patchesOneChange()
+{
+    const QStringList base{linesOf(u"1\n2\n3\n4\n5\n6\n7\n8\n"_s)};
+    const QStringList lines{linesOf(u"1\n2\n3\n4\nFIVE\n6\n7\n8\nnine"_s)};
+    const QByteArray header{"diff --git a/src/a.txt b/src/a.txt\n--- a/src/a.txt\n+++ b/src/a.txt\n"};
+    // Three lines of the index around it.
+    QCOMPARE(
+        patchOf(u"src/a.txt"_s, {.before = 4, .beforeCount = 1, .after = 4, .afterCount = 1}, base, lines),
+        header + "@@ -2,7 +2,7 @@\n 2\n 3\n 4\n-5\n+FIVE\n 6\n 7\n 8\n"
+    );
+    // At the end: fewer; a last line without its '\n' says so.
+    QCOMPARE(
+        patchOf(u"src/a.txt"_s, {.before = 8, .beforeCount = 0, .after = 8, .afterCount = 1}, base, lines),
+        header + "@@ -6,3 +6,4 @@\n 6\n 7\n 8\n+nine\n\\ No newline at end of file\n"
+    );
+    // At the start.
+    QCOMPARE(
+        patchOf(u"src/a.txt"_s, {.before = 0, .beforeCount = 1, .after = 0, .afterCount = 0}, base, lines),
+        header + "@@ -1,4 +1,3 @@\n-1\n 2\n 3\n 4\n"
+    );
+}
+
+void TestGit::groupsTheChanges()
+{
+    const QByteArray porcelain{"# branch.oid (initial)\0"
+                               "# branch.head main\0"
+                               "1 MM N... 100644 100644 100644 aaa bbb src/both.cpp\0"
+                               "1 A. N... 000000 100644 100644 000 ccc new.cpp\0"
+                               "1 .D N... 100644 100644 000000 ddd ddd gone.cpp\0"
+                               "u UU N... 100644 100644 100644 100644 e1 e2 e3 merged.cpp\0"
+                               "? notes.txt\0"_ba};
+    const Status status{parseStatus(porcelain)};
+    QVERIFY(status.branch.noCommits());
+
+    const QList<Row> rows{rowsOf(status.files, 0U)};
+    QStringList shown;
+    std::ranges::transform(rows, std::back_inserter(shown), [](const Row &row) {
+        return row.isGroup ? u"#%1:%2"_s.arg(static_cast<qint32>(row.group)).arg(row.count) : row.letter + row.name;
+    });
+    // Conflicts, Staged, Changes, Untracked, each by path; a file staged and changed again in both.
+    QCOMPARE(
+        shown,
+        (QStringList{
+            u"#0:1"_s,
+            u"!merged.cpp"_s,
+            u"#1:2"_s,
+            u"Anew.cpp"_s,
+            u"Mboth.cpp"_s,
+            u"#2:2"_s,
+            u"Dgone.cpp"_s,
+            u"Mboth.cpp"_s,
+            u"#3:1"_s,
+            u"Unotes.txt"_s
+        })
+    );
+    QVERIFY(rows.at(3).folder.isEmpty());
+    QCOMPARE(rows.at(4).folder, u"src"_s);
+
+    // A collapsed group keeps its title and count.
+    const QList<Row> folded{rowsOf(status.files, 1U << static_cast<quint32>(Group::Staged))};
+    QCOMPARE(folded.size(), rows.size() - 2);
+    QVERIFY(folded.at(2).collapsed);
+    QCOMPARE(folded.at(2).count, 2);
+
+    QCOMPARE(pathsIn(status.files, Group::Changes), (QStringList{u"src/both.cpp"_s, u"gone.cpp"_s}));
+    QCOMPARE(pathsIn(status.files, Group::Untracked), QStringList{u"notes.txt"_s});
+    QVERIFY(rowsOf({}, 0U).isEmpty());
 }
 
 QTEST_GUILESS_MAIN(TestGit)

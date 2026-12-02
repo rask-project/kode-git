@@ -1,5 +1,7 @@
 #include "Blamer.h"
 
+#include "Events.h"
+
 #include <Kode/Sdk/DocumentRef.h>
 #include <Kode/Sdk/Types.h>
 #include <Kode/Sdk/Workspace.h>
@@ -47,15 +49,18 @@ Blamer::Blamer(QObject *parent) : QObject{parent}
         });
     });
     // Back to the front: HEAD may have moved meanwhile (a commit, a checkout).
-    connect(qApp, &QGuiApplication::applicationStateChanged, this, [this, workspace](Qt::ApplicationState state) {
-        if (state != Qt::ApplicationActive) {
-            return;
-        }
+    const auto again{[this, workspace] {
         for (Entry &entry : m_entries) {
             entry.flags &= ~Entry::Done;
         }
         blame(workspace->activeDocument());
+    }};
+    connect(qApp, &QGuiApplication::applicationStateChanged, this, [again](Qt::ApplicationState state) {
+        if (state == Qt::ApplicationActive) {
+            again();
+        }
     });
+    connect(&Events::shared(), &Events::headChanged, this, again);
     blame(workspace->activeDocument());
 }
 
