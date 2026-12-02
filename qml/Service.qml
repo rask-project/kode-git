@@ -66,6 +66,16 @@ PluginService {
         onTriggered: changed.stageFile()
     }
 
+    Command {
+        name: "git.compareWithHead"
+        onTriggered: changed.compareWith(true)
+    }
+
+    Command {
+        name: "git.compareWithIndex"
+        onTriggered: changed.compareWith(false)
+    }
+
     // Stage File's failure, for a moment.
     Notification {
         id: failure

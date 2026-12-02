@@ -51,6 +51,9 @@ public:
     // The active document's whole text into the index, as edited (unsaved
     // lines too, as a change's Stage), new files added.
     Q_INVOKABLE void stageFile();
+    // The active document as edited against its file in HEAD (else the
+    // index), side by side in Kode's DiffView.
+    Q_INVOKABLE void compareWith(bool head);
 
 signals:
     void optionsChanged();

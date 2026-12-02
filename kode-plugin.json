@@ -11,13 +11,15 @@
   "service": "Service",
   "activation": {
     "folderContains": [".git"],
-    "commands": ["git.toggleFileBlame", "git.toggleLineBlame", "git.stageFile"]
+    "commands": ["git.toggleFileBlame", "git.toggleLineBlame", "git.stageFile", "git.compareWithHead", "git.compareWithIndex"]
   },
   "contributes": {
     "commands": [
       { "id": "git.toggleFileBlame", "title": "Toggle File Blame", "icon": "person.text.rectangle", "menu": "View", "shortcut": "Ctrl+Alt+Meta+B" },
       { "id": "git.toggleLineBlame", "title": "Toggle Line Blame", "icon": "text.badge.person", "menu": "View" },
-      { "id": "git.stageFile", "title": "Stage File", "icon": "plus.circle", "menu": "editor/context" }
+      { "id": "git.stageFile", "title": "Stage File", "icon": "plus.circle", "menu": "editor/context" },
+      { "id": "git.compareWithHead", "title": "Compare with HEAD", "icon": "rectangle.split.2x1", "menu": "editor/context" },
+      { "id": "git.compareWithIndex", "title": "Compare with Index", "icon": "rectangle.split.2x1", "menu": "editor/context" }
     ],
     "sidebarPages": [
       { "component": "GitPage", "title": "Git", "icon": "arrow.triangle.branch", "folderContains": [".git"] }

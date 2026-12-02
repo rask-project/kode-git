@@ -8,6 +8,7 @@
 #include <Kode/Sdk/Workspace.h>
 
 #include <QGuiApplication>
+#include <QPointer>
 
 #include <algorithm>
 
@@ -307,6 +308,35 @@ void Changes::stage(qint64 line)
                 return;
             }
             emit staged(line);
+        }
+    );
+}
+
+void Changes::compareWith(bool head)
+{
+    sdk::Workspace *const workspace{sdk::Workspace::shared()};
+    const sdk::DocumentRef *const document{workspace != nullptr ? workspace->activeDocument() : nullptr};
+    if (document == nullptr || document->url().isEmpty()) {
+        return;
+    }
+    const QUrl file{document->url()};
+    const QString text{document->text()};
+    const QString base{head ? QStringLiteral("HEAD") : tr("Index")};
+    // "./": the path from the folder git runs in.
+    const QString blob{(head ? QStringLiteral("HEAD:./") : QStringLiteral(":./")) + file.fileName()};
+    const QPointer<sdk::Workspace> shown{workspace};
+    m_git.run(
+        folderOf(*document),
+        {QStringLiteral("cat-file"), QStringLiteral("blob"), blob},
+        {},
+        [this, file, text, base, shown](const Git::Result &result) {
+            if (!result.ok()) {
+                emit failed(tr("“%1” is not in %2.").arg(file.fileName(), base));
+                return;
+            }
+            if (shown != nullptr) {
+                shown->compare(file, QString::fromUtf8(result.output), text, {base, tr("Working Tree")});
+            }
         }
     );
 }
