@@ -53,6 +53,7 @@ void BranchStatus::setFolder(const QUrl &folder)
     m_folder = folder;
     setRoot({});
     m_branch = {};
+    m_changeCount = 0;
     emit folderChanged();
     emit changed();
     refresh();
@@ -85,6 +86,9 @@ void BranchStatus::read()
                 }
                 const Status status{result.ok() ? parseStatus(result.output) : Status{}};
                 m_branch = status.branch;
+                m_changeCount = std::ranges::count_if(status.files, [](const FileState &file) {
+                    return file.kind != FileState::Kind::Ignored;
+                });
                 decorate(status.files);
                 emit changed();
             }

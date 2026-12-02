@@ -21,7 +21,7 @@ stages marked as done.
   right-click menu, stages the whole file as edited (unsaved lines too).
   Compare with HEAD and Compare with Index, there too, show the document as
   edited beside git's version in Kode's side-by-side view.
-- **The Git page** (the sidebar's Git, beside Files, in a repository only; ⌘2): Commit… (the
+- **The Git page** (the sidebar's Git, beside Files, in a repository only; ⌘2 or ⌃⇧G; the files changed counted on its button): Commit… (the
   message in a native sheet: Return breaks the line, ⌘↩ commits; with
   nothing staged it offers Commit All), Amend and Sign Off in its menu; the changed files by group (Merge Changes,
   Staged, Changes, Untracked), each staged (+), unstaged (−) or discarded

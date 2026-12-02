@@ -29,6 +29,8 @@ class BranchStatus : public QObject
     Q_PROPERTY(qint64 behind READ behind NOTIFY changed)
     Q_PROPERTY(bool hasUpstream READ hasUpstream NOTIFY changed)
     Q_PROPERTY(bool hasChanges READ hasChanges NOTIFY changed)
+    // The files changed, staged or not, untracked too (not ignored): the Git page's badge.
+    Q_PROPERTY(qint64 changeCount READ changeCount NOTIFY changed)
 public:
     explicit BranchStatus(QObject *parent = nullptr);
     ~BranchStatus() override;
@@ -46,6 +48,7 @@ public:
     [[nodiscard]] qint64 behind() const noexcept { return m_branch.behind; }
     [[nodiscard]] bool hasUpstream() const noexcept { return m_branch.hasUpstream(); }
     [[nodiscard]] bool hasChanges() const noexcept { return m_branch.hasChanges(); }
+    [[nodiscard]] qint64 changeCount() const noexcept { return m_changeCount; }
 
     Q_INVOKABLE void refresh();
 
@@ -65,6 +68,7 @@ private:
     // The repository's root, once known; its tree decorated.
     QUrl m_root;
     Branch m_branch;
+    qint64 m_changeCount{0};
 };
 
 } // namespace kode::plugins::git
