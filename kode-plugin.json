@@ -23,7 +23,7 @@
       { "id": "git.compareWith", "title": "Compare With…", "icon": "rectangle.split.2x1", "menu": "editor/context" }
     ],
     "sidebarPages": [
-      { "component": "GitPage", "title": "Git", "icon": "arrow.triangle.branch", "folderContains": [".git"], "shortcut": "Meta+Shift+G" }
+      { "component": "GitPage", "title": "Git", "icon": "arrow.triangle.branch", "folderContains": [".git"] }
     ],
     "statusItems": [
       { "component": "BranchItem" }

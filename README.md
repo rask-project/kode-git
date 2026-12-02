@@ -22,7 +22,7 @@ stages marked as done.
   Compare with HEAD, Compare with Index and Compare With… (a branch, tag or
   commit), there too, show the document as edited beside git's version in
   Kode's side-by-side view, the changed words marked.
-- **The Git page** (the sidebar's Git, beside Files, in a repository only; ⌘2 or ⌃⇧G; the files changed counted on its button): Commit… (the
+- **The Git page** (the sidebar's Git, beside Files, in a repository only; ⌘2; the files changed counted on its button): Commit… (the
   message in a native sheet: Return breaks the line, ⌘↩ commits; with
   nothing staged it offers Commit All), Amend and Sign Off in its menu; the changed files by group (Merge Changes,
   Staged, Changes, Untracked), each staged (+), unstaged (−) or discarded
