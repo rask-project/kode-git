@@ -21,8 +21,12 @@ void Git::run(const QUrl &folder, const QStringList &arguments, const QByteArray
     std::unique_ptr<sdk::Process, DeleteLater> process{std::make_unique<sdk::Process>().release()};
     process->setFolder(folder);
     process->setProgram(QStringLiteral("git"));
-    // Paths as they are, never quoted; no pager, no prompt.
-    process->setArguments(QStringList{QStringLiteral("-c"), QStringLiteral("core.quotepath=off")} + arguments);
+    // Paths as they are, never quoted; no pager, no prompt; reads never write
+    // the index (refreshing it), which the repository's watch would take as a change.
+    process->setArguments(
+        QStringList{QStringLiteral("--no-optional-locks"), QStringLiteral("-c"), QStringLiteral("core.quotepath=off")} +
+        arguments
+    );
     process->setEnvironment({{QStringLiteral("GIT_TERMINAL_PROMPT"), QStringLiteral("0")}});
     const sdk::Process *const started{process.get()};
     connect(process.get(), &sdk::Process::finished, this, [this, started] { finished(started); });

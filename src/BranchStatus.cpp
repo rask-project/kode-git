@@ -33,6 +33,15 @@ BranchStatus::BranchStatus(QObject *parent) : QObject{parent}
 BranchStatus::~BranchStatus()
 {
     decorate({});
+    setRoot({});
+}
+
+void BranchStatus::setRoot(const QUrl &root)
+{
+    // Watched while known: changes made outside Kode show (Events).
+    Events::shared().unwatch(m_root);
+    m_root = root;
+    Events::shared().watch(m_root);
 }
 
 void BranchStatus::setFolder(const QUrl &folder)
@@ -42,7 +51,7 @@ void BranchStatus::setFolder(const QUrl &folder)
     }
     decorate({});
     m_folder = folder;
-    m_root.clear();
+    setRoot({});
     m_branch = {};
     emit folderChanged();
     emit changed();
@@ -93,8 +102,9 @@ void BranchStatus::read()
             if (folder != m_folder || !root.ok()) {
                 return;
             }
-            m_root = folder;
-            m_root.setPath(QString::fromUtf8(root.output).trimmed());
+            QUrl found{folder};
+            found.setPath(QString::fromUtf8(root.output).trimmed());
+            setRoot(found);
             status();
         }
     );

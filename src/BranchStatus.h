@@ -54,6 +54,7 @@ signals:
     void changed();
 
 private:
+    void setRoot(const QUrl &root);
     void read();
     void decorate(const QList<FileState> &files);
 

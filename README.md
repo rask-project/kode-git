@@ -75,7 +75,8 @@ publishes the zip and its SHA-256 on a GitHub Release.
 - `qml/Service.qml`: the `Blamer`, its tip (`qml/BlameTip.qml`), the
   `Changes` and theirs (`qml/ChangeTip.qml`), the commands and the settings.
 - `src/Git`: `git` run through the SDK's `Process` (`core.quotepath=off`,
-  no prompts), its output and exit code to a callback.
+  `--no-optional-locks`: reads never write the index; no prompts), its
+  output and exit code to a callback.
 - `src/Blamer`: blames the active document (again when saved, when Kode
   comes back to the front, when a setting changes) and gives Kode its
   labels (`DocumentRef.setLabels()`); a commit's details for the tip.
@@ -90,8 +91,10 @@ publishes the zip and its SHA-256 on a GitHub Release.
 - `src/Repository`: the Git page's model: the files by group (`src/Groups`),
   stage, unstage, discard and commit, paths on stdin; a file's diff
   (`cat-file blob`, `Workspace.compare()`).
-- `src/Events`: what the plugin changed (a change staged), for the rest to
-  read again.
+- `src/Events`: what changed (a change staged here; the terminal's add,
+  commit, checkout: each repository shown is watched, its git folder and
+  `logs/HEAD`, the SDK's `FileWatch`), for the rest to read again;
+  `headChanged()` only when HEAD's commit moved.
 - `src/Blame`, `src/Groups`, `src/Hunks`, `src/Status`: the parsers, marks
   and patches and the labels' text, colors and links, pure functions the
   tests reach (`git_core`).
