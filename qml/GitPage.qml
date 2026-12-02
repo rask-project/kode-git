@@ -208,7 +208,7 @@ Item {
                 }
 
                 TapHandler {
-                    onTapped: row.isGroup ? repository.toggle(row.group) : repository.open(row.path)
+                    onTapped: row.isGroup ? repository.toggle(row.group) : repository.compare(row.path, row.group)
                 }
 
                 Rectangle {
@@ -261,6 +261,16 @@ Item {
                     }
 
                     // A row's actions while the pointer is on it.
+                    BarButton {
+                        visible: hover.hovered && !row.isGroup && (row.group === 1 || row.group === 2)
+                        implicitWidth: 22
+                        implicitHeight: 20
+                        icon.name: "doc.text"
+                        icon.width: 12
+                        icon.height: 12
+                        toolTip: qsTr("Open File")
+                        onClicked: repository.open(row.path)
+                    }
                     BarButton {
                         visible: hover.hovered && row.discardable
                         implicitWidth: 22

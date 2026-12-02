@@ -6,6 +6,7 @@
 #include <Kode/Sdk/Workspace.h>
 
 #include <QGuiApplication>
+#include <QPointer>
 
 #include <algorithm>
 #include <memory>
@@ -229,6 +230,55 @@ void Repository::open(const QString &path) const
     if (sdk::Workspace *const workspace{sdk::Workspace::shared()}; workspace != nullptr && known()) {
         workspace->open(urlOf(path));
     }
+}
+
+void Repository::compare(const QString &path, qint32 group)
+{
+    sdk::Workspace *const workspace{sdk::Workspace::shared()};
+    const bool staged{group == static_cast<qint32>(Group::Staged)};
+    if (workspace == nullptr || !known() || (!staged && group != static_cast<qint32>(Group::Changes))) {
+        open(path);
+        return;
+    }
+    const QUrl file{urlOf(path)};
+    // A blob's text; none when it is not there (a new file, a deleted one).
+    const auto blob{[](const Git::Result &result) { return result.ok() ? QString::fromUtf8(result.output) : QString{}; }
+    };
+    const QPointer<sdk::Workspace> shown{workspace};
+    m_git.run(
+        m_root,
+        {QStringLiteral("cat-file"), QStringLiteral("blob"), QStringLiteral(":") + path},
+        {},
+        [this, file, staged, path, blob, shown](const Git::Result &index) {
+            const QString indexText{blob(index)};
+            if (shown == nullptr) {
+                return;
+            }
+            if (!staged) {
+                sdk::Files::read(file, this, [file, indexText, shown](const std::expected<QByteArray, QString> &read) {
+                    if (shown != nullptr) {
+                        shown->compare(
+                            file,
+                            indexText,
+                            read ? QString::fromUtf8(*read) : QString{},
+                            {tr("Index"), tr("Working Tree")}
+                        );
+                    }
+                });
+                return;
+            }
+            m_git.run(
+                m_root,
+                {QStringLiteral("cat-file"), QStringLiteral("blob"), QStringLiteral("HEAD:") + path},
+                {},
+                [file, indexText, blob, shown](const Git::Result &head) {
+                    if (shown != nullptr) {
+                        shown->compare(file, blob(head), indexText, {QStringLiteral("HEAD"), tr("Index")});
+                    }
+                }
+            );
+        }
+    );
 }
 
 void Repository::stage(const QStringList &paths)

@@ -68,6 +68,9 @@ public:
     // The files of a group (Group's order).
     Q_INVOKABLE [[nodiscard]] QStringList pathsIn(qint32 group) const;
     Q_INVOKABLE void open(const QString &path) const;
+    // A file's change in Kode's DiffView: a staged one HEAD against the index,
+    // another the index against the work tree; untracked or conflicted, the file.
+    Q_INVOKABLE void compare(const QString &path, qint32 group);
     Q_INVOKABLE void stage(const QStringList &paths);
     Q_INVOKABLE void unstage(const QStringList &paths);
     // The work tree's changes lost (from the index); untracked files to the Trash.

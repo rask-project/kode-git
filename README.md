@@ -24,7 +24,10 @@ stages marked as done.
   nothing staged it offers Commit All), Amend and Sign Off in its menu; the changed files by group (Merge Changes,
   Staged, Changes, Untracked), each staged (+), unstaged (−) or discarded
   (asked; an untracked file goes to the Trash), on its own or by group; a
-  click opens the file.
+  click opens its diff in Kode's side-by-side view (staged: HEAD against
+  the index; not staged: the index against the work tree; ⌥F5 between
+  changes), Open File beside it; an untracked or conflicted file opens as
+  it is.
 - **The tree**: each changed file's letter and color (M modified, A added,
   U untracked, R renamed, D deleted, ! conflicted), a dot on the folders
   above them, ignored files dimmed.
@@ -83,7 +86,8 @@ publishes the zip and its SHA-256 on a GitHub Release.
   --porcelain=v2 --branch -z --ignored`), the tree's through
   `Files::decorate()`.
 - `src/Repository`: the Git page's model: the files by group (`src/Groups`),
-  stage, unstage, discard and commit, paths on stdin.
+  stage, unstage, discard and commit, paths on stdin; a file's diff
+  (`cat-file blob`, `Workspace.compare()`).
 - `src/Events`: what the plugin changed (a change staged), for the rest to
   read again.
 - `src/Blame`, `src/Groups`, `src/Hunks`, `src/Status`: the parsers, marks
