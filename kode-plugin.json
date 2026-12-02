@@ -20,7 +20,7 @@
       { "id": "git.stageFile", "title": "Stage File", "icon": "plus.circle", "menu": "editor/context" }
     ],
     "sidebarPages": [
-      { "component": "GitPage", "title": "Git", "icon": "arrow.triangle.branch" }
+      { "component": "GitPage", "title": "Git", "icon": "arrow.triangle.branch", "folderContains": [".git"] }
     ],
     "statusItems": [
       { "component": "BranchItem" }
