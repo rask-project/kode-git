@@ -1,0 +1,5 @@
+qt_add_executable(tst_sorting tst_sorting.cpp)
+target_link_libraries(tst_sorting PRIVATE sortlines_core Qt6::Test)
+target_compile_options(tst_sorting PRIVATE -fno-exceptions)
+add_test(NAME tst_sorting COMMAND tst_sorting)
+set_tests_properties(tst_sorting PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

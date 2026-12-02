@@ -1,0 +1,19 @@
+{
+  "id": "sort-lines",
+  "name": "Sort Lines",
+  "version": "0.1.0",
+  "description": "The selected document's lines, sorted: the template every Kode plugin starts from.",
+  "license": "MIT",
+  "sdk": "1.1",
+  "module": "KodePlugins.SortLines",
+  "icon": "arrow.up.arrow.down",
+  "service": "Service",
+  "activation": {
+    "commands": ["sort-lines.sort"]
+  },
+  "contributes": {
+    "commands": [
+      { "id": "sort-lines.sort", "title": "Sort Lines", "icon": "arrow.up.arrow.down", "menu": "Edit" }
+    ]
+  }
+}
