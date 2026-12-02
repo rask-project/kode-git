@@ -1,19 +1,29 @@
 {
-  "id": "sort-lines",
-  "name": "Sort Lines",
+  "id": "git",
+  "name": "Git",
   "version": "0.1.0",
-  "description": "The selected document's lines, sorted: the template every Kode plugin starts from.",
+  "description": "Who changed each line (blame, as GitLens), the branch in the status bar; the changes, commits, worktrees and history to come.",
+  "repository": "https://github.com/rask-project/kode-git",
   "license": "MIT",
-  "sdk": "1.1",
-  "module": "KodePlugins.SortLines",
-  "icon": "arrow.up.arrow.down",
+  "sdk": "1.6",
+  "module": "KodePlugins.Git",
+  "icon": "arrow.triangle.branch",
   "service": "Service",
   "activation": {
-    "commands": ["sort-lines.sort"]
+    "folderContains": [".git"],
+    "commands": ["git.toggleFileBlame", "git.toggleLineBlame"]
   },
   "contributes": {
     "commands": [
-      { "id": "sort-lines.sort", "title": "Sort Lines", "icon": "arrow.up.arrow.down", "menu": "Edit" }
+      { "id": "git.toggleFileBlame", "title": "Toggle File Blame", "icon": "person.text.rectangle", "menu": "View", "shortcut": "Ctrl+Alt+Meta+B" },
+      { "id": "git.toggleLineBlame", "title": "Toggle Line Blame", "icon": "text.badge.person", "menu": "View" }
+    ],
+    "statusItems": [
+      { "component": "BranchItem" }
+    ],
+    "settings": [
+      { "key": "lineBlame", "title": "Who changed the caret's line, after it", "type": "bool", "default": true },
+      { "key": "ignoreWhitespace", "title": "Blame ignores whitespace changes", "type": "bool", "default": true }
     ]
   }
 }

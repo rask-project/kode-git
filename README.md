@@ -1,24 +1,28 @@
-# Kode plugin template
+# Kode Git
 
-The start of every [Kode](https://rask-project.github.io/kode/) plugin: a
-command (Edit > Sort Lines) handled by a QML service and C++, its tests,
-and the workflows that build, test and publish its zip. Kode's
-`docs/PLUGINS.md` has what a plugin can do and the manifest's keys.
+Git in [Kode](https://rask-project.github.io/kode/), by running the user's
+`git` (here, or on a host for an ssh:// folder): who changed each line, as
+GitLens, and the window's branch in the status bar; the changes, commits,
+worktrees and history to come. Kode's `docs/GIT.md` is the plan, its
+stages marked as done.
 
-## Starting a plugin
+- **Line blame**: after the caret's line, who changed it, when and why
+  ("You, 3 days ago • Fix the parser"); "Uncommitted changes" for lines
+  edited since. View > Toggle Line Blame; on by default.
+- **File blame**: View > Toggle File Blame (⌃⌥⌘B), a column beside the line
+  numbers with each line's date and author, a bar colored by age.
+- **The commit**: over a label, its author, date, whole message, hash (a
+  click copies it) and its page on GitHub, GitLab or Bitbucket.
+- **The branch** in the status bar: its name (the commit when detached), a
+  dot while the work tree has changes, ↑ ahead and ↓ behind its upstream.
 
-1. Use this template on GitHub (or copy it), as `kode-<name>`.
-2. In `kode-plugin.json`: `id`, `name`, `description`, `module`
-   (`KodePlugins.<Name>`), `icon` (an SF Symbol's name) and what it
-   contributes.
-3. In `CMakeLists.txt`: the project's name, the target
-   (`kodeplugin_<name>`) and its files. In `qml/` and `src/`: the
-   module's name in the imports and `namespace kode::plugins::<name>`.
-4. Replace this README.
+Blame runs on the document's text as edited (`git blame --contents -`),
+ignoring whitespace (a setting) and the revisions in
+`.git-blame-ignore-revs`; documents over 20 000 lines are not blamed.
 
 ## Building
 
-Against Kode's plugin SDK: the `KodeSdk-<version>-macos-arm64.tar.xz` of a
+Against Kode's plugin SDK (1.6): the `KodeSdk-<version>-macos-arm64.tar.xz` of a
 Kode release (`tools/fetch-sdk.sh <folder>` downloads the newest that fits
 the manifest's `sdk`, with `gh`), or a Kode build's `sdk/` folder.
 
@@ -45,13 +49,21 @@ publishes the zip and its SHA-256 on a GitHub Release.
 
 ## Layout
 
-- `kode-plugin.json`: the manifest. It activates on its command, with a
-  service (`qml/Service.qml`).
-- `qml/Service.qml`: the service; its `Command` runs `Lines.sort()`.
-- `src/Lines`: the command's work (QML singleton) on the active document,
-  one undo step. `src/Sorting`: what it does, as a pure function the tests
-  reach.
-- `tests/tst_sorting.cpp`: `Sorting`'s tests.
+- `kode-plugin.json`: the manifest. It activates in a folder with a `.git`
+  or on its commands; the service is `qml/Service.qml`, the status item
+  `qml/BranchItem.qml`.
+- `qml/Service.qml`: the `Blamer`, its tip (`qml/BlameTip.qml`), the
+  commands and the settings.
+- `src/Git`: `git` run through the SDK's `Process` (`core.quotepath=off`,
+  no prompts), its output and exit code to a callback.
+- `src/Blamer`: blames the active document (again when saved, when Kode
+  comes back to the front, when a setting changes) and gives Kode its
+  labels (`DocumentRef.setLabels()`); a commit's details for the tip.
+- `src/BranchStatus`: a folder's branch (`git status --porcelain=v2
+  --branch`).
+- `src/Blame`, `src/Status`: the parsers and the labels' text, colors and
+  links, pure functions the tests reach (`git_core`).
+- `tests/tst_git.cpp`: their tests.
 - `tools/fetch-sdk.sh`: Kode's SDK from its releases.
 - `.github/workflows/`: `ci.yml` (build, tests, qmllint, the zip as an
   artifact) and `release.yml` (a `v*` tag: the zip on a GitHub Release).

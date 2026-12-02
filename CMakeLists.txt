@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(kode-plugin-template VERSION 0.1.0 LANGUAGES CXX)
+project(kode-git VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -11,24 +11,27 @@ qt_standard_project_setup(REQUIRES 6.12)
 
 # Kode's SDK: KodeSdk_DIR its release's lib/cmake/KodeSdk (tools/fetch-sdk.sh),
 # or a Kode build's sdk/.
-find_package(KodeSdk 1.1 REQUIRED)
+find_package(KodeSdk 1.6 REQUIRED)
 
 # What the tests reach without Kode.
-add_library(sortlines_core STATIC src/Sorting.h src/Sorting.cpp)
-target_include_directories(sortlines_core PUBLIC src)
-target_link_libraries(sortlines_core PUBLIC Qt6::Core)
-set_target_properties(sortlines_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+add_library(git_core STATIC src/Blame.h src/Blame.cpp src/Status.h src/Status.cpp)
+target_include_directories(git_core PUBLIC src)
+target_link_libraries(git_core PUBLIC Qt6::Core)
+set_target_properties(git_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # Laid out in build/plugin as Kode loads it (kode --plugin-folder build/plugin);
 # package-plugin makes its zip.
-kode_add_plugin(kodeplugin_sortlines
+kode_add_plugin(kodeplugin_git
     MANIFEST kode-plugin.json
-    QML_FILES qml/Service.qml
-    SOURCES src/Lines.h src/Lines.cpp
+    QML_FILES qml/Service.qml qml/BlameTip.qml qml/BranchItem.qml
+    SOURCES
+        src/Git.h src/Git.cpp
+        src/Blamer.h src/Blamer.cpp
+        src/BranchStatus.h src/BranchStatus.cpp
 )
-target_link_libraries(kodeplugin_sortlines PRIVATE sortlines_core)
+target_link_libraries(kodeplugin_git PRIVATE git_core)
 
-foreach(target sortlines_core kodeplugin_sortlines)
+foreach(target git_core kodeplugin_git)
     target_compile_options(${target} PRIVATE -fno-exceptions -Wall -Wextra)
 endforeach()
 
