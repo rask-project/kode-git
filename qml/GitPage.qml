@@ -778,6 +778,20 @@ Item {
         }
         MenuSeparator {}
         MenuItem {
+            text: qsTr("Stash…")
+            enabled: !stashModel.busy && repository.changeCount > 0
+            onTriggered: {
+                stashPrompt.value = "";
+                Qt.callLater(stashPrompt.open);
+            }
+        }
+        MenuItem {
+            text: qsTr("Pop Latest Stash")
+            enabled: !stashModel.busy && stashModel.count > 0
+            onTriggered: stashModel.pop("stash@{0}")
+        }
+        MenuSeparator {}
+        MenuItem {
             text: qsTr("Fetch")
             enabled: repository.activity === ""
             onTriggered: repository.fetch()

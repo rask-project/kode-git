@@ -74,7 +74,8 @@ stages marked as done.
 - **Stashes** (a section of the Git page): each by message, branch and
   age; a click shows its changes (a patch, read-only); a right click:
   Apply, Pop, Drop… (asked); + stashes the changes with a message, new
-  files included or not.
+  files included or not; also Stash… and Pop Latest Stash in the Commit
+  Options menu (⋯).
 - **Line History**: the commits that changed the selected lines (`git log
   -L`), from the editor's right-click menu or a blame tip's link, on the
   Git page's History section.
