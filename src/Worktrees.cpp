@@ -2,6 +2,8 @@
 
 #include "Events.h"
 
+#include <Kode/Sdk/DocumentRef.h>
+#include <Kode/Sdk/Files.h>
 #include <Kode/Sdk/Workspace.h>
 
 #include <QClipboard>
@@ -42,9 +44,15 @@ Worktrees::Worktrees(QObject *parent) : QAbstractListModel{parent}
     connect(&Events::shared(), &Events::headChanged, &m_refresh, qOverload<>(&QTimer::start));
     connect(&Remotes::shared(), &Remotes::activityChanged, this, &Worktrees::activityChanged);
     connect(&Remotes::shared(), &Remotes::failed, this, [this](const QObject *requester, const QString &message) {
-        if (requester == this) {
-            emit failed(message);
+        if (requester != this) {
+            return;
         }
+        // Sync All tells its failures in its summary.
+        if (!m_syncing.isEmpty()) {
+            m_syncFailed.append(m_syncing.section(u'/', -1) + QStringLiteral(": ") + message);
+            return;
+        }
+        emit failed(message);
     });
     if (const sdk::Workspace *const workspace{sdk::Workspace::shared()}) {
         connect(workspace, &sdk::Workspace::folderClosed, this, &Worktrees::folderClosed);
@@ -338,8 +346,101 @@ void Worktrees::runRemote(const QString &path, Remotes::Action action)
     Remotes::shared().run(this, urlOf(path), found->status, action);
 }
 
+void Worktrees::syncAll()
+{
+    if (!m_syncing.isEmpty() || !m_syncQueue.isEmpty()) {
+        return;
+    }
+    m_synced.clear();
+    m_syncSkipped.clear();
+    m_syncFailed.clear();
+    for (const Row &row : std::as_const(m_rows)) {
+        const QString name{row.worktree.path.section(u'/', -1)};
+        if (row.worktree.missing()) {
+            continue;
+        }
+        if (!row.status.hasUpstream() || row.status.detached()) {
+            m_syncSkipped.append(tr("%1 (no upstream)").arg(name));
+        } else if (row.status.hasChanges()) {
+            m_syncSkipped.append(tr("%1 (changes)").arg(name));
+        } else {
+            m_syncQueue.append(row.worktree.path);
+        }
+    }
+    syncNext();
+}
+
+void Worktrees::syncNext()
+{
+    while (!m_syncQueue.isEmpty()) {
+        const QString path{m_syncQueue.takeFirst()};
+        const auto found{std::ranges::find_if(m_rows, [&path](const Row &row) { return row.worktree.path == path; })};
+        if (found == m_rows.end() || !Remotes::shared().activity(urlOf(path)).isEmpty()) {
+            m_syncSkipped.append(tr("%1 (busy)").arg(path.section(u'/', -1)));
+            continue;
+        }
+        m_syncing = path;
+        Remotes::shared().run(this, urlOf(path), found->status, Remotes::Action::Sync);
+        return;
+    }
+    QStringList parts;
+    if (!m_synced.isEmpty()) {
+        parts.append(tr("Synced: %1.").arg(m_synced.join(QStringLiteral(", "))));
+    }
+    if (!m_syncSkipped.isEmpty()) {
+        parts.append(tr("Skipped: %1.").arg(m_syncSkipped.join(QStringLiteral(", "))));
+    }
+    if (!m_syncFailed.isEmpty()) {
+        parts.append(tr("Failed: %1").arg(m_syncFailed.join(QStringLiteral("\n"))));
+    }
+    emit syncedAll(parts.join(QStringLiteral("\n")));
+}
+
+void Worktrees::compareActive(const QString &path)
+{
+    const sdk::Workspace *const workspace{sdk::Workspace::shared()};
+    const sdk::DocumentRef *const document{workspace != nullptr ? workspace->activeDocument() : nullptr};
+    if (document == nullptr) {
+        emit failed(tr("No document is open in this window."));
+        return;
+    }
+    const QUrl file{document->url()};
+    const QString root{withoutSlash(m_root.path())};
+    if (file.scheme() != m_root.scheme() || file.host() != m_root.host() || !file.path().startsWith(root + u'/')) {
+        emit failed(tr("The document is not in this worktree."));
+        return;
+    }
+    const QString relative{file.path().sliced(root.size())};
+    const QString name{path.section(u'/', -1)};
+    sdk::Files::read(urlOf(path + relative), this, [file, name](std::expected<QByteArray, QString> bytes) {
+        sdk::Workspace *const shown{sdk::Workspace::shared()};
+        const sdk::DocumentRef *const now{shown != nullptr ? shown->document(file) : nullptr};
+        if (now == nullptr) {
+            return;
+        }
+        shown->compare(
+            file,
+            bytes ? QString::fromUtf8(*bytes) : QString{},
+            now->text(),
+            {bytes ? name : tr("%1 (missing)").arg(name), tr("This Worktree")}
+        );
+    });
+}
+
 void Worktrees::activityChanged(const QUrl &root)
 {
+    // Sync All: once one ends (its failure, told right after, recorded first) the next.
+    if (!m_syncing.isEmpty() && urlOf(m_syncing) == root && Remotes::shared().activity(root).isEmpty()) {
+        QTimer::singleShot(0, this, [this] {
+            const QString name{std::exchange(m_syncing, {}).section(u'/', -1)};
+            if (!std::ranges::any_of(m_syncFailed, [&name](const QString &failure) {
+                    return failure.startsWith(name + u':');
+                })) {
+                m_synced.append(name);
+            }
+            syncNext();
+        });
+    }
     for (qint32 row{0}; row < m_rows.size(); ++row) {
         if (urlOf(m_rows.at(row).worktree.path) == root) {
             emit dataChanged(index(row), index(row), {BusyRole});

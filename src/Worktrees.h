@@ -86,6 +86,12 @@ public:
     // repository: pull then push; each alone; without an upstream, Push
     // publishes it.
     Q_INVOKABLE void sync(const QString &path);
+    // Sync for each worktree with an upstream and no changes, one after
+    // another; syncedAll() tells what was synced, skipped and failed.
+    Q_INVOKABLE void syncAll();
+    // The window's document against the same file in the worktree at
+    // `path`, in Kode's DiffView (missing there: an empty side).
+    Q_INVOKABLE void compareActive(const QString &path);
     Q_INVOKABLE void pull(const QString &path);
     Q_INVOKABLE void push(const QString &path);
     // `branch` (a local one checked out nowhere) checked out there.
@@ -107,6 +113,7 @@ signals:
     void dirty(const QString &path);
     // A command it ran (add, remove, lock…) ended, well or not.
     void finished();
+    void syncedAll(const QString &summary);
 
 private:
     struct Row {
@@ -118,6 +125,7 @@ private:
     void removeNow(const QString &path, bool force);
     void runRemote(const QString &path, Remotes::Action action);
     void activityChanged(const QUrl &root);
+    void syncNext();
     void folderClosed(const QUrl &folder, bool closed);
     void readStatus(qint32 row);
     // Failures told; `dirtyPath`: a refused remove's (dirty()); `opened`: a folder opened once done.
@@ -131,6 +139,12 @@ private:
     QStringList m_freeBranches;
     QStringList m_remoteBranches;
     QStringList m_startPoints;
+    // Sync All: the worktrees left, the one syncing, and what came of each.
+    QStringList m_syncQueue;
+    QString m_syncing;
+    QStringList m_synced;
+    QStringList m_syncSkipped;
+    QStringList m_syncFailed;
     // The worktree waiting for its windows to close.
     QString m_removing;
     quint32 m_reading{0U};

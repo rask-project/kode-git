@@ -13,8 +13,9 @@ import KodePlugins.Git
 // The Git page's Worktrees section (docs/GIT.md, "Worktrees"): each
 // worktree's folder and branch, a dot while it has changes, ↑ ↓ against its
 // upstream, the main one marked and the window's checked; a click opens it
-// in its window (a new one), a right click: Open in This Window, Reveal in
-// Finder, Copy Path, Lock…/Unlock, Remove…. The title: + (New Worktree…),
+// in its window (a new one), a right click: Open in This Window, Compare
+// Document, Switch Branch, Move…, Sync, Pull, Push, Reveal in Finder, Copy
+// Path, Lock…/Unlock, Remove…. The title: + (New Worktree…), Sync All,
 // Prune and Repair in its menu.
 Column {
     id: section
@@ -207,6 +208,11 @@ Column {
                     enabled: !menuTarget.missing && !menuTarget.current
                     onTriggered: section.worktrees.open(menuTarget.path, true)
                 }
+                MenuItem {
+                    text: qsTr("Compare Document with This Worktree")
+                    enabled: !menuTarget.missing && !menuTarget.current
+                    onTriggered: section.worktrees.compareActive(menuTarget.path)
+                }
                 MenuSeparator {}
                 Menu {
                     id: switchMenu
@@ -287,6 +293,11 @@ Column {
         MenuItem {
             text: qsTr("New Worktree…")
             onTriggered: section.newWorktreeAsked()
+        }
+        MenuSeparator {}
+        MenuItem {
+            text: qsTr("Sync All")
+            onTriggered: section.worktrees.syncAll()
         }
         MenuSeparator {}
         MenuItem {

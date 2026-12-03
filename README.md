@@ -45,10 +45,12 @@ stages marked as done.
   commit, or an existing one, a remote's tracked by a new local branch; its
   folder, beside the repository in `<repository>-worktrees/` until typed;
   opened in a new window or not), a right click: Open in This Window,
-  Switch Branch ▸, Move… (its windows follow), Sync,
+  Compare Document with This Worktree (the window's document against the
+  same file there), Switch Branch ▸, Move… (its windows follow), Sync,
   Pull, Push (Publish Branch without an upstream), Reveal in
   Finder, Copy Path, Lock…, Remove… (its windows closed first, unsaved
-  documents asked about); Prune Missing and Repair in the
+  documents asked about); Sync All (each worktree with an upstream and no
+  changes, one after another, then a summary), Prune Missing and Repair in the
   title's menu.
 - **The tree**: each changed file's letter and color (M modified, A added,
   U untracked, R renamed, D deleted, ! conflicted), a dot on the folders

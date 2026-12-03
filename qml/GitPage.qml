@@ -159,6 +159,10 @@ Item {
             failure.informativeText = text;
             failure.open();
         }
+        onSyncedAll: summary => {
+            syncSummary.informativeText = summary;
+            syncSummary.open();
+        }
         onDirty: path => {
             forceRemoveQuestion.path = path;
             Qt.callLater(forceRemoveQuestion.open);
@@ -207,6 +211,13 @@ Item {
             if (button === 0)
                 worktreeModel.lock(lockPrompt.path, value);
         }
+    }
+
+    Alert {
+        id: syncSummary
+
+        window: page.Window.window
+        text: qsTr("Sync All")
     }
 
     Alert {
