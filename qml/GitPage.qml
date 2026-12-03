@@ -8,6 +8,8 @@ import Rask.Controls
 import Rask.Dialogs
 import Rask.Platform
 
+import Kode.Sdk
+
 import KodePlugins.Git
 
 // The sidebar's Git page (docs/GIT.md, "The Git page"), as VS Code's Source
@@ -810,6 +812,11 @@ Item {
             text: qsTr("Sync")
             enabled: repository.activity === "" && repository.hasUpstream
             onTriggered: repository.sync()
+        }
+        MenuSeparator {}
+        MenuItem {
+            text: qsTr("Show Git Output")
+            onTriggered: page.Plugin.showPage("OutputPage")
         }
     }
 }

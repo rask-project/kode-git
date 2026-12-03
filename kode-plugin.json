@@ -31,6 +31,9 @@
     "sidebarPages": [
       { "component": "GitPage", "title": "Git", "icon": "arrow.triangle.branch", "folderContains": [".git"] }
     ],
+    "panelPages": [
+      { "component": "OutputPage", "title": "Git Output", "icon": "terminal", "at": "bottom" }
+    ],
     "statusItems": [
       { "component": "BranchItem" }
     ],

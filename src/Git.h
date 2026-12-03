@@ -51,6 +51,8 @@ private:
     struct Run {
         std::unique_ptr<sdk::Process, DeleteLater> process;
         Done done;
+        // Its entry in Git Output.
+        quint64 serial{0};
     };
 
     void finished(const sdk::Process *process);

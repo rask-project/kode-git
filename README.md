@@ -76,6 +76,9 @@ stages marked as done.
   Apply, Pop, Drop… (asked); + stashes the changes with a message, new
   files included or not; also Stash… and Pop Latest Stash in the Commit
   Options menu (⋯).
+- **Git Output** (a bottom panel page; the Commit Options menu's Show Git
+  Output): every git command the plugin ran, as typed, its folder, time
+  and output (the last 500, each output cut short), failures in red.
 - **Line History**: the commits that changed the selected lines (`git log
   -L`), from the editor's right-click menu or a blame tip's link, on the
   Git page's History section.

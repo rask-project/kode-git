@@ -1,5 +1,7 @@
 #include "Git.h"
 
+#include "OutputLog.h"
+
 #include <Kode/Sdk/Process.h>
 
 #include <algorithm>
@@ -30,7 +32,11 @@ void Git::run(const QUrl &folder, const QStringList &arguments, const QByteArray
     process->setEnvironment({{QStringLiteral("GIT_TERMINAL_PROMPT"), QStringLiteral("0")}});
     const sdk::Process *const started{process.get()};
     connect(process.get(), &sdk::Process::finished, this, [this, started] { finished(started); });
-    m_runs.push_back({.process = std::move(process), .done = std::move(done)});
+    m_runs.push_back(
+        {.process = std::move(process),
+         .done = std::move(done),
+         .serial = OutputLog::shared().started(folder, arguments)}
+    );
     sdk::Process &run{*m_runs.back().process};
     run.start();
     if (run.isRunning()) {
@@ -55,6 +61,7 @@ void Git::finished(const sdk::Process *process)
                                                 : run.process->error(),
         .exitCode = run.process->exitCode(),
     };
+    OutputLog::shared().finished(run.serial, result.output, result.error, result.exitCode);
     run.done(result);
 }
 
