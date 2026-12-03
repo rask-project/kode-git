@@ -52,6 +52,13 @@ stages marked as done.
   documents asked about); Sync All (each worktree with an upstream and no
   changes, one after another, then a summary), Prune Missing and Repair in the
   title's menu.
+- **History** (the Git page's last section, read while open): the
+  repository's commits, or the file in view's (the title's toggle,
+  followed through renames), 50 at a time (Show More); a filter by message,
+  or by author with "@name"; a click opens a commit (its message and files;
+  a file's click shows its diff against the commit's parent); a right click:
+  Copy Hash, Open File at This Revision (read-only), Compare with Current,
+  Create Branch Here…, Checkout (Detached)…, Cherry-Pick, Revert Commit.
 - **The tree**: each changed file's letter and color (M modified, A added,
   U untracked, R renamed, D deleted, ! conflicted), a dot on the folders
   above them, ignored files dimmed.

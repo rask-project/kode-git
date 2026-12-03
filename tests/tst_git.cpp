@@ -1,6 +1,7 @@
 #include "Blame.h"
 #include "Groups.h"
 #include "Hunks.h"
+#include "Log.h"
 #include "Refs.h"
 #include "Status.h"
 
@@ -25,6 +26,7 @@ private slots:
     void groupsTheChanges();
     void readsTheBranches();
     void readsTheWorktrees();
+    void readsTheHistory();
 };
 
 namespace
@@ -357,6 +359,52 @@ void TestGit::readsTheWorktrees()
         worktreeAddArguments(WorktreeBranch::Remote, u"origin/feat/a"_s, u"/w/a"_s, {}),
         (QStringList{u"worktree"_s, u"add"_s, u"--track"_s, u"-b"_s, u"feat/a"_s, u"/w/a"_s, u"origin/feat/a"_s})
     );
+}
+
+void TestGit::readsTheHistory()
+{
+    const QByteArray log{"\x1e"
+                         "a1b2c3d4\x1f"
+                         "a1b2c3d\x1f"
+                         "p1 p2\x1f"
+                         "Ana\x1f"
+                         "ana@x\x1f"
+                         "1700000000\x1f"
+                         "HEAD -> main\x1f"
+                         "Merge x\n"
+                         "\x1e"
+                         "e5f6\x1f"
+                         "e5f\x1f"
+                         "\x1f"
+                         "Bo\x1f"
+                         "bo@x\x1f"
+                         "1600000000\x1f"
+                         "\x1f"
+                         "First\n\ndiff --git a/x b/x\n@@ -1 +1 @@\n"};
+    const QList<CommitRef> commits{commitsOf(log)};
+    QCOMPARE(commits.size(), 2);
+    QCOMPARE(commits.at(0).hash, u"a1b2c3d4"_s);
+    QCOMPARE(commits.at(0).parents, (QStringList{u"p1"_s, u"p2"_s}));
+    QCOMPARE(commits.at(0).refs, u"HEAD -> main"_s);
+    QCOMPARE(commits.at(0).summary, u"Merge x"_s);
+    QCOMPARE(commits.at(0).time, 1700000000);
+    QVERIFY(commits.at(1).parents.isEmpty());
+    QCOMPARE(commits.at(1).summary, u"First"_s);
+
+    const QList<ChangedFile> files{changedFilesOf(QByteArrayView{"M\0a.txt\0R087\0old.cpp\0new.cpp\0A\0b c\0", 35})};
+    QCOMPARE(files.size(), 3);
+    QCOMPARE(files.at(1).status, u'R');
+    QCOMPARE(files.at(1).oldPath, u"old.cpp"_s);
+    QCOMPARE(files.at(1).path, u"new.cpp"_s);
+    QCOMPARE(files.at(2).path, u"b c"_s);
+
+    QCOMPARE(
+        logArguments({.path = u"a.txt"_s, .skip = 50}).mid(3),
+        (QStringList{u"--skip=50"_s, u"--follow"_s, u"--"_s, u"a.txt"_s})
+    );
+    QCOMPARE(logArguments({.path = u"a.txt"_s, .first = 3, .last = 7}).last(), u"-L3,7:a.txt"_s);
+    QCOMPARE(logArguments({.filter = u"@ana"_s}).last(), u"--author=ana"_s);
+    QCOMPARE(logArguments({.filter = u"fix"_s}).last(), u"--grep=fix"_s);
 }
 
 QTEST_GUILESS_MAIN(TestGit)

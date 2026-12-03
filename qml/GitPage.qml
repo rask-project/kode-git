@@ -150,6 +150,33 @@ Item {
         }
     }
 
+    History {
+        id: historyModel
+
+        root: repository.root
+
+        onFailed: text => {
+            failure.informativeText = text;
+            failure.open();
+        }
+    }
+
+    Alert {
+        id: checkoutQuestion
+
+        property string hash
+
+        window: page.Window.window
+        style: Alert.Warning
+        text: qsTr("Check Out “%1”?").arg(checkoutQuestion.hash.substring(0, 7))
+        informativeText: qsTr("HEAD is detached at that commit: new commits belong to no branch until one is made.")
+        buttons: [qsTr("Check Out"), qsTr("Cancel")]
+        onFinished: button => {
+            if (button === 0)
+                historyModel.checkout(checkoutQuestion.hash);
+        }
+    }
+
     Worktrees {
         id: worktreeModel
 
@@ -470,6 +497,19 @@ Item {
                     onRemoveAsked: path => {
                         removeWorktreeQuestion.path = path;
                         Qt.callLater(removeWorktreeQuestion.open);
+                    }
+                }
+                HistoryList {
+                    width: parent.width
+                    history: historyModel
+                    onBranchAsked: hash => {
+                        newBranchPrompt.from = hash;
+                        newBranchPrompt.value = "";
+                        Qt.callLater(newBranchPrompt.open);
+                    }
+                    onCheckoutAsked: hash => {
+                        checkoutQuestion.hash = hash;
+                        Qt.callLater(checkoutQuestion.open);
                     }
                 }
             }
