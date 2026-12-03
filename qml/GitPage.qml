@@ -359,20 +359,20 @@ Item {
             BarButton {
                 visible: repository.activity === "" && repository.behind > 0
                 implicitWidth: 22
-                implicitHeight: 20
+                implicitHeight: 22
                 icon.name: "arrow.down"
-                icon.width: 12
-                icon.height: 12
+                icon.width: 16
+                icon.height: 16
                 toolTip: qsTr("Pull")
                 onClicked: repository.pull()
             }
             BarButton {
                 visible: repository.activity === "" && repository.ahead > 0
                 implicitWidth: 22
-                implicitHeight: 20
+                implicitHeight: 22
                 icon.name: "arrow.up"
-                icon.width: 12
-                icon.height: 12
+                icon.width: 16
+                icon.height: 16
                 toolTip: qsTr("Push")
                 onClicked: repository.push()
             }
@@ -480,8 +480,8 @@ Item {
                         implicitWidth: 22
                         implicitHeight: 22
                         icon.name: "arrow.uturn.backward"
-                        icon.width: 12
-                        icon.height: 12
+                        icon.width: 16
+                        icon.height: 16
                         toolTip: qsTr("Discard All Changes")
                         onClicked: page.askDiscard(repository.pathsIn(row.group))
                     }
@@ -550,30 +550,30 @@ Item {
                     BarButton {
                         visible: hover.hovered && (row.group === 1 || row.group === 2)
                         implicitWidth: 22
-                        implicitHeight: 20
+                        implicitHeight: 22
                         icon.name: "doc.text"
-                        icon.width: 12
-                        icon.height: 12
+                        icon.width: 16
+                        icon.height: 16
                         toolTip: qsTr("Open File")
                         onClicked: repository.open(row.path)
                     }
                     BarButton {
                         visible: hover.hovered && row.discardable
                         implicitWidth: 22
-                        implicitHeight: 20
+                        implicitHeight: 22
                         icon.name: "arrow.uturn.backward"
-                        icon.width: 12
-                        icon.height: 12
+                        icon.width: 16
+                        icon.height: 16
                         toolTip: qsTr("Discard Changes")
                         onClicked: page.askDiscard([row.path])
                     }
                     BarButton {
                         visible: hover.hovered
                         implicitWidth: 22
-                        implicitHeight: 20
+                        implicitHeight: 22
                         icon.name: row.staged ? "minus" : "plus"
-                        icon.width: 12
-                        icon.height: 12
+                        icon.width: 16
+                        icon.height: 16
                         toolTip: row.staged ? qsTr("Unstage Changes") : (row.group === 0 ? qsTr("Mark as Resolved") : qsTr("Stage Changes"))
                         onClicked: {
                             if (row.staged)
