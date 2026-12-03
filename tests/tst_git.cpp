@@ -2,6 +2,7 @@
 #include "Groups.h"
 #include "Hunks.h"
 #include "Log.h"
+#include "Operation.h"
 #include "Refs.h"
 #include "Status.h"
 
@@ -27,6 +28,7 @@ private slots:
     void readsTheBranches();
     void readsTheWorktrees();
     void readsTheHistory();
+    void readsTheOperation();
 };
 
 namespace
@@ -405,6 +407,40 @@ void TestGit::readsTheHistory()
     QCOMPARE(logArguments({.path = u"a.txt"_s, .first = 3, .last = 7}).last(), u"-L3,7:a.txt"_s);
     QCOMPARE(logArguments({.filter = u"@ana"_s}).last(), u"--author=ana"_s);
     QCOMPARE(logArguments({.filter = u"fix"_s}).last(), u"--grep=fix"_s);
+}
+
+void TestGit::readsTheOperation()
+{
+    QCOMPARE(operationOf({u"HEAD"_s, u"index"_s}), Operation::None);
+
+    const QStringList merging{u"HEAD"_s, u"MERGE_HEAD"_s, u"MERGE_MSG"_s};
+    QCOMPARE(operationFiles(merging), (QStringList{u"MERGE_HEAD"_s, u"MERGE_MSG"_s, u"HEAD"_s}));
+    const OperationState merge{operationStateOf(
+        merging,
+        {"a1b2c3d4e5\n", "Merge branch 'feature/x'\n\n# Conflicts:\n", "ref: refs/heads/main\n"}
+    )};
+    QCOMPARE(merge.operation, Operation::Merge);
+    QCOMPARE(merge.subject, u"feature/x"_s);
+    QCOMPARE(merge.target, u"main"_s);
+    QCOMPARE(operationStateOf(merging, {"a1b2c3d4e5\n", "", "ref: refs/heads/main\n"}).subject, u"a1b2c3d"_s);
+
+    const QStringList rebasing{u"HEAD"_s, u"rebase-merge"_s};
+    QCOMPARE(operationFiles(rebasing).at(2), u"rebase-merge/msgnum"_s);
+    const OperationState rebase{operationStateOf(rebasing, {"refs/heads/topic\n", "f00dbabe99\n", "3\n", "7\n"})};
+    QCOMPARE(rebase.operation, Operation::Rebase);
+    QCOMPARE(rebase.subject, u"topic"_s);
+    QCOMPARE(rebase.target, u"f00dbab"_s);
+    QCOMPARE(rebase.step, 3);
+    QCOMPARE(rebase.total, 7);
+    QCOMPARE(operationFiles({u"rebase-apply"_s}).at(3), u"rebase-apply/last"_s);
+
+    QCOMPARE(operationStateOf({u"CHERRY_PICK_HEAD"_s}, {"0123456789\n"}).subject, u"0123456"_s);
+    QCOMPARE(
+        operationArguments(Operation::CherryPick, OperationStep::Continue),
+        (QStringList{u"-c"_s, u"core.editor=true"_s, u"cherry-pick"_s, u"--continue"_s})
+    );
+    QVERIFY(operationArguments(Operation::Merge, OperationStep::Skip).isEmpty());
+    QCOMPARE(operationArguments(Operation::Rebase, OperationStep::Abort).last(), u"--abort"_s);
 }
 
 QTEST_GUILESS_MAIN(TestGit)

@@ -216,6 +216,7 @@ void Repository::rebuild()
     endResetModel();
     m_changeCount = m_files.size();
     m_stagedCount = std::ranges::count_if(m_files, &FileState::isStaged);
+    m_conflictCount = std::ranges::count(m_files, FileState::Kind::Conflicted, &FileState::kind);
     emit changed();
 }
 

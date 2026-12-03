@@ -152,4 +152,29 @@ Row {
         color: SystemColors.secondaryLabel
         font.pixelSize: 11
     }
+
+    // A merge, rebase… stopped midway.
+    RepositoryState {
+        id: operationState
+
+        root: branch.root
+    }
+    Rectangle {
+        visible: operationState.badge !== ""
+        anchors.verticalCenter: parent.verticalCenter
+        implicitWidth: badgeLabel.implicitWidth + 10
+        implicitHeight: 15
+        radius: 7.5
+        color: Qt.alpha("#e0903a", 0.25)
+
+        Label {
+            id: badgeLabel
+
+            anchors.centerIn: parent
+            text: operationState.badge
+            color: SystemColors.label
+            font.pixelSize: 10
+            font.weight: Font.DemiBold
+        }
+    }
 }

@@ -29,6 +29,8 @@ class Repository : public QAbstractListModel
     // Files with any change, and those staged.
     Q_PROPERTY(qint64 changeCount READ changeCount NOTIFY changed)
     Q_PROPERTY(qint64 stagedCount READ stagedCount NOTIFY changed)
+    // Files with conflicts left (a merge, rebase… stopped on them).
+    Q_PROPERTY(qint64 conflictCount READ conflictCount NOTIFY changed)
     Q_PROPERTY(QString branch READ branch NOTIFY changed)
     // Against its upstream (none: Push publishes the branch).
     Q_PROPERTY(bool hasUpstream READ hasUpstream NOTIFY changed)
@@ -64,6 +66,7 @@ public:
     [[nodiscard]] QUrl root() const { return m_root; }
     [[nodiscard]] qint64 changeCount() const noexcept { return m_changeCount; }
     [[nodiscard]] qint64 stagedCount() const noexcept { return m_stagedCount; }
+    [[nodiscard]] qint64 conflictCount() const noexcept { return m_conflictCount; }
     [[nodiscard]] QString branch() const { return m_branch.name; }
     [[nodiscard]] bool hasUpstream() const noexcept { return m_branch.hasUpstream(); }
     [[nodiscard]] qint64 ahead() const noexcept { return m_branch.ahead; }
@@ -127,6 +130,7 @@ private:
     QList<Row> m_rows;
     qint64 m_changeCount{0};
     qint64 m_stagedCount{0};
+    qint64 m_conflictCount{0};
     qint64 m_busy{0};
     // A bit per collapsed group.
     quint32 m_collapsed{0U};

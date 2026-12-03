@@ -59,6 +59,11 @@ stages marked as done.
   a file's click shows its diff against the commit's parent); a right click:
   Copy Hash, Open File at This Revision (read-only), Compare with Current,
   Create Branch Here…, Checkout (Detached)…, Cherry-Pick, Revert Commit.
+- **A merge, rebase, cherry-pick or revert stopped midway** (conflicts):
+  a bar on top of the Git page says what ("Rebasing topic onto a1b2c3d",
+  "3 of 7") and the files with conflicts left; Continue once none is left
+  (git's prepared message kept), Skip, Abort (asked); the status bar's
+  branch shows it too (`MERGING`, `REBASING 3/7`).
 - **Line History**: the commits that changed the selected lines (`git log
   -L`), from the editor's right-click menu or a blame tip's link, on the
   Git page's History section.

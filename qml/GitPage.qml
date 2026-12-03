@@ -338,6 +338,31 @@ Item {
         }
     }
 
+    RepositoryState {
+        id: operationState
+
+        root: repository.root
+
+        onFailed: text => {
+            failure.informativeText = text;
+            failure.open();
+        }
+    }
+
+    Alert {
+        id: abortQuestion
+
+        window: page.Window.window
+        style: Alert.Warning
+        text: qsTr("Abort?")
+        informativeText: qsTr("The repository goes back to how it was before it started: the conflicts resolved so far are lost.")
+        buttons: [qsTr("Abort"), qsTr("Cancel")]
+        onFinished: button => {
+            if (button === 0)
+                operationState.abort();
+        }
+    }
+
     Alert {
         id: commitAllQuestion
 
@@ -366,6 +391,16 @@ Item {
         anchors.topMargin: 6
         visible: repository.known
         spacing: 6
+
+        OperationBar {
+            Layout.fillWidth: true
+            Layout.leftMargin: 10
+            Layout.rightMargin: 10
+            visible: operationState.operation !== RepositoryState.None
+            operation: operationState
+            conflicts: repository.conflictCount
+            onAbortAsked: abortQuestion.open()
+        }
 
         RowLayout {
             Layout.fillWidth: true
