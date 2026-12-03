@@ -11,7 +11,7 @@
   "service": "Service",
   "activation": {
     "folderContains": [".git"],
-    "commands": ["git.toggleFileBlame", "git.toggleLineBlame", "git.stageFile", "git.lineHistory", "git.compareWithHead", "git.compareWithIndex", "git.compareWith"]
+    "commands": ["git.toggleFileBlame", "git.toggleLineBlame", "git.stageFile", "git.lineHistory", "git.compareWithHead", "git.compareWithIndex", "git.compareWith", "git.acceptCurrent", "git.acceptIncoming", "git.acceptBoth", "git.nextConflict", "git.previousConflict"]
   },
   "contributes": {
     "commands": [
@@ -21,7 +21,12 @@
       { "id": "git.lineHistory", "title": "Line History", "icon": "clock.arrow.circlepath", "menu": "editor/context" },
       { "id": "git.compareWithHead", "title": "Compare with HEAD", "icon": "rectangle.split.2x1", "menu": "editor/context" },
       { "id": "git.compareWithIndex", "title": "Compare with Index", "icon": "rectangle.split.2x1", "menu": "editor/context" },
-      { "id": "git.compareWith", "title": "Compare With…", "icon": "rectangle.split.2x1", "menu": "editor/context" }
+      { "id": "git.compareWith", "title": "Compare With…", "icon": "rectangle.split.2x1", "menu": "editor/context" },
+      { "id": "git.acceptCurrent", "title": "Accept Current Change", "icon": "arrow.up.square", "menu": "Edit" },
+      { "id": "git.acceptIncoming", "title": "Accept Incoming Change", "icon": "arrow.down.square", "menu": "Edit" },
+      { "id": "git.acceptBoth", "title": "Accept Both Changes", "icon": "arrow.up.arrow.down.square", "menu": "Edit" },
+      { "id": "git.nextConflict", "title": "Next Conflict", "icon": "chevron.down", "menu": "Navigate" },
+      { "id": "git.previousConflict", "title": "Previous Conflict", "icon": "chevron.up", "menu": "Navigate" }
     ],
     "sidebarPages": [
       { "component": "GitPage", "title": "Git", "icon": "arrow.triangle.branch", "folderContains": [".git"] }

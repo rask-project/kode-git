@@ -1,4 +1,5 @@
 #include "Blame.h"
+#include "ConflictText.h"
 #include "Groups.h"
 #include "Hunks.h"
 #include "Log.h"
@@ -29,6 +30,7 @@ private slots:
     void readsTheWorktrees();
     void readsTheHistory();
     void readsTheOperation();
+    void resolvesConflicts();
 };
 
 namespace
@@ -441,6 +443,34 @@ void TestGit::readsTheOperation()
     );
     QVERIFY(operationArguments(Operation::Merge, OperationStep::Skip).isEmpty());
     QCOMPARE(operationArguments(Operation::Rebase, OperationStep::Abort).last(), u"--abort"_s);
+}
+
+void TestGit::resolvesConflicts()
+{
+    const QString text{u"a\n<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> feature\nb\n"
+                       u"<<<<<<< HEAD\nx\n||||||| base\no\n=======\ny\n>>>>>>> feature"_s};
+    const QList<Conflict> conflicts{conflictsIn(text)};
+    QCOMPARE(conflicts.size(), 2);
+    QCOMPARE(conflicts.at(0).start, 1);
+    QCOMPARE(conflicts.at(0).separator, 3);
+    QCOMPARE(conflicts.at(0).end, 5);
+    QCOMPARE(conflicts.at(0).base, -1);
+    QCOMPARE(conflicts.at(1).base, 9);
+
+    const auto applied{[&text](const Conflict &conflict, ConflictSide side) {
+        const Resolution resolution{resolve(text, conflict, side)};
+        return QString{text}.replace(resolution.position, resolution.count, resolution.text);
+    }};
+    QCOMPARE(applied(conflicts.at(0), ConflictSide::Current).first(12), u"a\nmine\nb\n<<<"_s);
+    QVERIFY(applied(conflicts.at(0), ConflictSide::Incoming).startsWith(u"a\ntheirs\nb\n"_s));
+    QVERIFY(applied(conflicts.at(0), ConflictSide::Both).startsWith(u"a\nmine\ntheirs\nb\n"_s));
+    // The last block, without a newline after it; the base left out.
+    QVERIFY(applied(conflicts.at(1), ConflictSide::Both).endsWith(u"b\nx\ny\n"_s));
+
+    // Not blocks: a marker missing, a longer run of '=', a marker inside a line.
+    QVERIFY(conflictsIn(u"<<<<<<< HEAD\nx\n>>>>>>> f\n"_s).isEmpty());
+    QVERIFY(conflictsIn(u"<<<<<<< HEAD\nx\n========\ny\n>>>>>>> f\n"_s).isEmpty());
+    QVERIFY(conflictsIn(u"a <<<<<<< b\n=======\n>>>>>>> f\n"_s).isEmpty());
 }
 
 QTEST_GUILESS_MAIN(TestGit)

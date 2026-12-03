@@ -64,6 +64,11 @@ stages marked as done.
   "3 of 7") and the files with conflicts left; Continue once none is left
   (git's prepared message kept), Skip, Abort (asked); the status bar's
   branch shows it too (`MERGING`, `REBASING 3/7`).
+- **Conflicts in place**: each block git left in the active document
+  tinted (current green, incoming blue, markers and a diff3 base grey);
+  Edit > Accept Current / Incoming / Both Changes on the block at the
+  caret (one undo step), Navigate > Next / Previous Conflict (round the
+  end). Staging the file (the Git page's Merge Changes) marks it resolved.
 - **Line History**: the commits that changed the selected lines (`git log
   -L`), from the editor's right-click menu or a blame tip's link, on the
   Git page's History section.

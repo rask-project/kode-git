@@ -1,0 +1,187 @@
+#include "Conflicts.h"
+
+#include <Kode/Sdk/DocumentRef.h>
+#include <Kode/Sdk/Types.h>
+#include <Kode/Sdk/ViewRef.h>
+#include <Kode/Sdk/Workspace.h>
+
+#include <algorithm>
+#include <ranges>
+
+namespace kode::plugins::git
+{
+
+namespace
+{
+
+// "#aarrggbb": current green, incoming blue (as VS Code's), markers and base grey.
+const QString markerColor{QStringLiteral("#38808080")};
+const QString currentColor{QStringLiteral("#3036b45a")};
+const QString baseColor{QStringLiteral("#20a0a0a0")};
+const QString incomingColor{QStringLiteral("#303b82f6")};
+
+// Larger documents are not scanned on each edit.
+constexpr qint64 mostLength{qint64{8} * 1024 * 1024};
+
+[[nodiscard]] QList<sdk::LineBand> bandsOf(const QList<Conflict> &conflicts)
+{
+    QList<sdk::LineBand> bands;
+    bands.reserve(conflicts.size() * 6);
+    for (const Conflict &conflict : conflicts) {
+        const qint64 currentEnd{conflict.base >= 0 ? conflict.base : conflict.separator};
+        bands.append({.line = conflict.start, .count = 1, .color = markerColor});
+        bands.append({.line = conflict.start + 1, .count = currentEnd - conflict.start - 1, .color = currentColor});
+        if (conflict.base >= 0) {
+            bands.append({.line = conflict.base, .count = 1, .color = markerColor});
+            bands.append(
+                {.line = conflict.base + 1, .count = conflict.separator - conflict.base - 1, .color = baseColor}
+            );
+        }
+        bands.append({.line = conflict.separator, .count = 1, .color = markerColor});
+        bands.append(
+            {.line = conflict.separator + 1, .count = conflict.end - conflict.separator - 1, .color = incomingColor}
+        );
+        bands.append({.line = conflict.end, .count = 1, .color = markerColor});
+    }
+    bands.removeIf([](const sdk::LineBand &band) { return band.count <= 0; });
+    return bands;
+}
+
+[[nodiscard]] sdk::ViewRef *activeView()
+{
+    const sdk::Workspace *const workspace{sdk::Workspace::shared()};
+    return workspace != nullptr ? workspace->activeView() : nullptr;
+}
+
+} // namespace
+
+Conflicts::Conflicts(QObject *parent) : QObject{parent}
+{
+    constexpr qint32 settle{150};
+    m_scanTimer.setSingleShot(true);
+    m_scanTimer.setInterval(settle);
+    connect(&m_scanTimer, &QTimer::timeout, this, &Conflicts::scan);
+    sdk::Workspace const *const workspace{sdk::Workspace::shared()};
+    if (workspace == nullptr) {
+        return;
+    }
+    connect(workspace, &sdk::Workspace::activeDocumentChanged, this, [this, workspace] {
+        follow(workspace->activeDocument());
+    });
+    follow(workspace->activeDocument());
+}
+
+void Conflicts::follow(sdk::DocumentRef *document)
+{
+    if (document == m_document) {
+        return;
+    }
+    disconnect(m_changed);
+    disconnect(m_state);
+    m_document = document;
+    m_conflicts.clear();
+    emit countChanged();
+    if (document == nullptr) {
+        return;
+    }
+    // Loading, then each edit: scanned once they settle.
+    m_changed = connect(document, &sdk::DocumentRef::changed, &m_scanTimer, qOverload<>(&QTimer::start));
+    m_state = connect(document, &sdk::DocumentRef::stateChanged, &m_scanTimer, qOverload<>(&QTimer::start));
+    scan();
+}
+
+void Conflicts::scan()
+{
+    sdk::DocumentRef *const document{m_document};
+    if (document == nullptr || document->loading() || document->length() > mostLength) {
+        return;
+    }
+    const QString text{document->text()};
+    QList<Conflict> conflicts{conflictsIn(text)};
+    if (conflicts.isEmpty() && m_conflicts.isEmpty()) {
+        return;
+    }
+    m_conflicts = std::move(conflicts);
+    document->setBands(bandsOf(m_conflicts));
+    emit countChanged();
+}
+
+void Conflicts::acceptCurrent()
+{
+    accept(ConflictSide::Current);
+}
+
+void Conflicts::acceptIncoming()
+{
+    accept(ConflictSide::Incoming);
+}
+
+void Conflicts::acceptBoth()
+{
+    accept(ConflictSide::Both);
+}
+
+void Conflicts::accept(ConflictSide side)
+{
+    sdk::ViewRef *const view{activeView()};
+    sdk::DocumentRef *const document{view != nullptr ? view->document() : nullptr};
+    if (document == nullptr || document != m_document) {
+        return;
+    }
+    scan();
+    const qint64 caret{view->cursorPosition()};
+    const auto found{std::ranges::find_if(m_conflicts, [caret](const Conflict &conflict) {
+        return caret >= conflict.startAt && caret < std::max(conflict.after, conflict.endAt + 1);
+    })};
+    if (found == m_conflicts.end()) {
+        return;
+    }
+    const Resolution resolution{resolve(document->text(), *found, side)};
+    const qint64 caretAfter{resolution.position};
+    view->edit(
+        {{.position = resolution.position, .count = resolution.count, .text = resolution.text}},
+        caretAfter,
+        caretAfter
+    );
+    scan();
+}
+
+void Conflicts::next()
+{
+    go(true);
+}
+
+void Conflicts::previous()
+{
+    go(false);
+}
+
+void Conflicts::go(bool forward)
+{
+    sdk::ViewRef *const view{activeView()};
+    if (view == nullptr || view->document() != m_document) {
+        return;
+    }
+    scan();
+    if (m_conflicts.isEmpty()) {
+        return;
+    }
+    const qint64 caret{view->cursorPosition()};
+    const Conflict *target{nullptr};
+    if (forward) {
+        const auto after{std::ranges::find_if(m_conflicts, [caret](const Conflict &conflict) {
+            return conflict.startAt > caret;
+        })};
+        // Round the end, as Next Change.
+        target = after != m_conflicts.end() ? &*after : &m_conflicts.front();
+    } else {
+        const auto before{std::ranges::find_if(m_conflicts | std::views::reverse, [caret](const Conflict &conflict) {
+            return conflict.startAt < caret;
+        })};
+        target = before != std::ranges::rend(m_conflicts) ? &*before : &m_conflicts.back();
+    }
+    view->select(target->startAt, target->startAt);
+    view->focus();
+}
+
+} // namespace kode::plugins::git

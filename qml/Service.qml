@@ -73,6 +73,35 @@ PluginService {
         onTriggered: changed.stageFile()
     }
 
+    Conflicts {
+        id: conflicts
+    }
+
+    Command {
+        name: "git.acceptCurrent"
+        onTriggered: conflicts.acceptCurrent()
+    }
+
+    Command {
+        name: "git.acceptIncoming"
+        onTriggered: conflicts.acceptIncoming()
+    }
+
+    Command {
+        name: "git.acceptBoth"
+        onTriggered: conflicts.acceptBoth()
+    }
+
+    Command {
+        name: "git.nextConflict"
+        onTriggered: conflicts.next()
+    }
+
+    Command {
+        name: "git.previousConflict"
+        onTriggered: conflicts.previous()
+    }
+
     Command {
         name: "git.compareWithHead"
         onTriggered: changed.compareWith("HEAD")
