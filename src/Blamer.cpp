@@ -186,7 +186,18 @@ const Blamer::Entry *Blamer::activeEntry() const
 
 void Blamer::blame(sdk::DocumentRef *document)
 {
-    if (document == nullptr || document->url().isEmpty() || document->loading() || document->lineCount() > mostLines) {
+    if (document == nullptr || document->url().isEmpty() || document->lineCount() > mostLines) {
+        return;
+    }
+    // Read later (always so on a host): blamed once it is.
+    if (document->loading()) {
+        connect(
+            document,
+            &sdk::DocumentRef::stateChanged,
+            this,
+            [this, document = QPointer{document}] { blame(document); },
+            Qt::SingleShotConnection
+        );
         return;
     }
     Entry &entry{entryOf(document)};
