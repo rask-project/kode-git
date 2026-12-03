@@ -59,6 +59,9 @@ stages marked as done.
   a file's click shows its diff against the commit's parent); a right click:
   Copy Hash, Open File at This Revision (read-only), Compare with Current,
   Create Branch Here…, Checkout (Detached)…, Cherry-Pick, Revert Commit.
+- **Line History**: the commits that changed the selected lines (`git log
+  -L`), from the editor's right-click menu or a blame tip's link, on the
+  Git page's History section.
 - **The tree**: each changed file's letter and color (M modified, A added,
   U untracked, R renamed, D deleted, ! conflicted), a dot on the folders
   above them, ignored files dimmed.

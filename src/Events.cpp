@@ -32,6 +32,17 @@ Events::Events(QObject *parent) : QObject{parent}
     connect(&m_watch, &sdk::FileWatch::changed, &m_settle, qOverload<>(&QTimer::start));
 }
 
+void Events::askLines(const QUrl &file, qint32 first, qint32 last)
+{
+    m_lines = Lines{.file = file, .first = first, .last = last};
+    emit linesAsked();
+}
+
+std::optional<Events::Lines> Events::takeLines()
+{
+    return std::exchange(m_lines, std::nullopt);
+}
+
 Events &Events::shared()
 {
     // The application's child: gone with it.

@@ -128,6 +128,24 @@ ColumnLayout {
         }
 
         Label {
+            visible: !tip.uncommitted && tip.line >= 0
+            text: qsTr("Line History")
+            font.pixelSize: 11
+            font.underline: historyHover.hovered
+            color: SystemColors.controlAccent
+
+            HoverHandler {
+                id: historyHover
+
+                cursorShape: Qt.PointingHandCursor
+            }
+
+            TapHandler {
+                onTapped: tip.blamer?.lineHistory(tip.line)
+            }
+        }
+
+        Label {
             visible: tip.link !== ""
             text: qsTr("Open Commit on the Web")
             font.pixelSize: 11

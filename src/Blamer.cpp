@@ -135,6 +135,15 @@ QVariantMap Blamer::commit(const QString &hash) const
     };
 }
 
+void Blamer::lineHistory(qint32 line) const
+{
+    const sdk::Workspace *const workspace{sdk::Workspace::shared()};
+    const sdk::DocumentRef *const document{workspace != nullptr ? workspace->activeDocument() : nullptr};
+    if (document != nullptr && line >= 0) {
+        Events::shared().askLines(document->url(), line + 1, line + 1);
+    }
+}
+
 void Blamer::requestDetails(const QString &hash)
 {
     const Entry *const entry{activeEntry()};

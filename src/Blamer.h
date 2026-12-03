@@ -53,6 +53,8 @@ public:
     Q_INVOKABLE [[nodiscard]] QVariantMap commit(const QString &hash) const;
     // Its whole message and its page on the remote's site: detailsFound().
     Q_INVOKABLE void requestDetails(const QString &hash);
+    // Line History of the active document's `line` (0-based).
+    Q_INVOKABLE void lineHistory(qint32 line) const;
 
 signals:
     void optionsChanged();

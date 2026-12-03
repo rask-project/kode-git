@@ -9,6 +9,8 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <optional>
+
 namespace kode::plugins::git
 {
 
@@ -28,10 +30,20 @@ public:
     void watch(const QUrl &root);
     void unwatch(const QUrl &root);
 
+    // Line History: `file`'s lines first…last (1-based), kept until the History section takes them.
+    struct Lines {
+        QUrl file;
+        qint32 first{0};
+        qint32 last{0};
+    };
+    void askLines(const QUrl &file, qint32 first, qint32 last);
+    [[nodiscard]] std::optional<Lines> takeLines();
+
 signals:
     void indexChanged();
     // A commit: the index changed too.
     void headChanged();
+    void linesAsked();
 
 private:
     struct Watched {
@@ -50,6 +62,7 @@ private:
     sdk::FileWatch m_watch;
     QTimer m_settle;
     QHash<QUrl, Watched> m_watched;
+    std::optional<Lines> m_lines;
 };
 
 } // namespace kode::plugins::git

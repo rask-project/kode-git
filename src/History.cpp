@@ -49,6 +49,18 @@ History::History(QObject *parent) : QAbstractListModel{parent}
     if (const sdk::Workspace *const workspace{sdk::Workspace::shared()}) {
         connect(workspace, &sdk::Workspace::activeDocumentChanged, this, &History::followDocument);
     }
+    connect(&Events::shared(), &Events::linesAsked, this, &History::takeLines);
+}
+
+void History::takeLines()
+{
+    // Its file must be under the root, known once set.
+    if (m_root.isEmpty()) {
+        return;
+    }
+    if (const std::optional<Events::Lines> lines{Events::shared().takeLines()}) {
+        showLines(lines->file, lines->first, lines->last);
+    }
 }
 
 void History::setRoot(const QUrl &root)
@@ -58,6 +70,7 @@ void History::setRoot(const QUrl &root)
     }
     m_root = root;
     emit rootChanged();
+    takeLines();
     followDocument();
     m_refresh.start();
 }
@@ -109,6 +122,7 @@ void History::showLines(const QUrl &file, qint32 first, qint32 last)
     m_firstLine = first;
     m_lastLine = last;
     emit changed();
+    emit linesShown();
     m_refresh.start();
 }
 

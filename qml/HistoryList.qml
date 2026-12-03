@@ -19,7 +19,8 @@ Column {
     id: section
 
     required property History history
-    property bool collapsed: true
+    // Open on Line History when the page is made for it.
+    property bool collapsed: section.history.scope !== History.Lines
 
     signal branchAsked(string hash)
     signal checkoutAsked(string hash, string shortHash)
@@ -32,6 +33,14 @@ Column {
             "C": "#3a8ad8",
             "T": "#d8a032"
         })
+
+    Connections {
+        target: section.history
+
+        function onLinesShown() {
+            section.collapsed = false;
+        }
+    }
 
     // Read only while open.
     Binding {
@@ -92,7 +101,7 @@ Column {
         Label {
             Layout.fillWidth: true
             Layout.leftMargin: 14
-            text: section.history.path === "" ? qsTr("No file of the repository in view") : section.history.scope === History.Lines ? qsTr("Lines %1–%2 of %3").arg(section.history.firstLine).arg(section.history.lastLine).arg(section.history.path.split("/").pop()) : section.history.path.split("/").pop()
+            text: section.history.path === "" ? qsTr("No file of the repository in view") : section.history.scope === History.Lines ? (section.history.firstLine === section.history.lastLine ? qsTr("Line %1 of %2").arg(section.history.firstLine) : qsTr("Lines %1–%2 of %3").arg(section.history.firstLine).arg(section.history.lastLine)).arg(section.history.path.split("/").pop()) : section.history.path.split("/").pop()
             elide: Text.ElideMiddle
             font.pixelSize: 11
             color: SystemColors.secondaryLabel

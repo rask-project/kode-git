@@ -104,9 +104,12 @@ signals:
     void changed();
     void openChanged();
     void failed(const QString &message);
+    // showLines(): the section opens on them.
+    void linesShown();
 
 private:
     void followDocument();
+    void takeLines();
     // From the first commit again, as many as were loaded.
     void read();
     void readPage(qint64 skip, qint32 count);

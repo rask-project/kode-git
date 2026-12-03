@@ -52,6 +52,8 @@ public:
     // The active document's whole text into the index, as edited (unsaved
     // lines too, as a change's Stage), new files added.
     Q_INVOKABLE void stageFile();
+    // Line History of the active editor's selected lines (the caret's line without a selection).
+    Q_INVOKABLE void lineHistory();
     // The active document as edited against its file at `revision` (a
     // branch, tag or commit; empty: the index), side by side in Kode's DiffView.
     Q_INVOKABLE void compareWith(const QString &revision);
@@ -59,6 +61,8 @@ public:
     Q_INVOKABLE [[nodiscard]] QWindow *focusWindow() const;
 
 signals:
+    // Line History was asked (here or by blame's tip): the Git page shows it.
+    void linesAsked();
     void optionsChanged();
     void staged(qint64 line);
     void failed(const QString &message);

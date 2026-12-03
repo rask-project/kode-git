@@ -64,6 +64,11 @@ PluginService {
     }
 
     Command {
+        name: "git.lineHistory"
+        onTriggered: changed.lineHistory()
+    }
+
+    Command {
         name: "git.stageFile"
         onTriggered: changed.stageFile()
     }
@@ -117,6 +122,11 @@ PluginService {
 
     Connections {
         target: changed
+
+        // Line History (the editor's menu, blame's tip): on the Git page.
+        function onLinesAsked() {
+            service.Plugin.showPage("GitPage");
+        }
 
         function onFailed(message: string) {
             failure.text = qsTr("Git: %1").arg(message === "" ? qsTr("the file could not be staged.") : message);

@@ -5,6 +5,7 @@
 #include <Kode/Sdk/Diff.h>
 #include <Kode/Sdk/DocumentRef.h>
 #include <Kode/Sdk/Types.h>
+#include <Kode/Sdk/ViewRef.h>
 #include <Kode/Sdk/Workspace.h>
 
 #include <QGuiApplication>
@@ -48,6 +49,7 @@ Changes::Changes(QObject *parent) : QObject{parent}
     m_diffTimer.setSingleShot(true);
     m_diffTimer.setInterval(settle);
     connect(&m_diffTimer, &QTimer::timeout, this, &Changes::diffScheduled);
+    connect(&Events::shared(), &Events::linesAsked, this, &Changes::linesAsked);
     sdk::Workspace const *const workspace{sdk::Workspace::shared()};
     if (workspace == nullptr) {
         return;
@@ -350,6 +352,25 @@ void Changes::compareWith(const QString &revision)
             }
         }
     );
+}
+
+void Changes::lineHistory()
+{
+    const sdk::Workspace *const workspace{sdk::Workspace::shared()};
+    const sdk::ViewRef *const view{workspace != nullptr ? workspace->activeView() : nullptr};
+    const sdk::DocumentRef *const document{view != nullptr ? view->document() : nullptr};
+    if (document == nullptr || document->url().isEmpty()) {
+        return;
+    }
+    const qint64 start{std::min(view->selectionStart(), view->selectionEnd())};
+    const qint64 end{std::max(view->selectionStart(), view->selectionEnd())};
+    const qint64 first{document->lineAt(start)};
+    qint64 last{document->lineAt(end)};
+    // A selection of whole lines ends at the next one's start.
+    if (last > first && document->lineStart(last) == end) {
+        --last;
+    }
+    Events::shared().askLines(document->url(), static_cast<qint32>(first + 1), static_cast<qint32>(last + 1));
 }
 
 void Changes::stageFile()
