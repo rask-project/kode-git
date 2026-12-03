@@ -28,6 +28,12 @@ class Repository : public QAbstractListModel
     Q_PROPERTY(qint64 changeCount READ changeCount NOTIFY changed)
     Q_PROPERTY(qint64 stagedCount READ stagedCount NOTIFY changed)
     Q_PROPERTY(QString branch READ branch NOTIFY changed)
+    // Against its upstream (none: Push publishes the branch).
+    Q_PROPERTY(bool hasUpstream READ hasUpstream NOTIFY changed)
+    Q_PROPERTY(qint64 ahead READ ahead NOTIFY changed)
+    Q_PROPERTY(qint64 behind READ behind NOTIFY changed)
+    // What a fetch, pull or push under way does ("Pushing…"); empty: none.
+    Q_PROPERTY(QString activity READ activity NOTIFY busyChanged)
     // A commit or another change under way.
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
 public:
@@ -56,6 +62,10 @@ public:
     [[nodiscard]] qint64 changeCount() const noexcept { return m_changeCount; }
     [[nodiscard]] qint64 stagedCount() const noexcept { return m_stagedCount; }
     [[nodiscard]] QString branch() const { return m_branch.name; }
+    [[nodiscard]] bool hasUpstream() const noexcept { return m_branch.hasUpstream(); }
+    [[nodiscard]] qint64 ahead() const noexcept { return m_branch.ahead; }
+    [[nodiscard]] qint64 behind() const noexcept { return m_branch.behind; }
+    [[nodiscard]] QString activity() const { return m_activity; }
     [[nodiscard]] bool busy() const noexcept { return m_busy > 0; }
 
     [[nodiscard]] qint32 rowCount(const QModelIndex &parent = {}) const override;
@@ -78,6 +88,12 @@ public:
     Q_INVOKABLE void commit(const QString &message, quint32 options);
     // The last commit's message, for Amend: lastMessageRead().
     Q_INVOKABLE void readLastMessage();
+    // With the branch's upstream (the prompts a remote asks: Kode's sheets).
+    Q_INVOKABLE void fetch();
+    // Fast-forward only.
+    Q_INVOKABLE void pull();
+    // Without an upstream, published to the first remote (-u).
+    Q_INVOKABLE void push();
 
 signals:
     void folderChanged();
@@ -95,12 +111,15 @@ private:
     void runOnPaths(QStringList arguments, const QStringList &paths);
     void run(const QStringList &arguments, const QByteArray &input, std::function<void(const Git::Result &)> done);
     void finish(const Git::Result &result);
+    // A command reaching a remote, `activity` while it runs.
+    void runRemote(const QStringList &arguments, const QString &activity);
     [[nodiscard]] QUrl urlOf(const QString &path) const;
 
     Git m_git;
     QTimer m_refresh;
     QUrl m_folder;
     QUrl m_root;
+    QString m_activity;
     Branch m_branch;
     QList<FileState> m_files;
     QList<Row> m_rows;

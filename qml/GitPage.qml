@@ -163,6 +163,49 @@ Item {
             }
         }
 
+        // A fetch, pull or push under way; else the branch against its upstream.
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 10
+            visible: repository.activity !== "" || repository.ahead > 0 || repository.behind > 0
+            spacing: 6
+
+            BusyIndicator {
+                Layout.preferredWidth: 14
+                Layout.preferredHeight: 14
+                visible: repository.activity !== ""
+                running: visible
+            }
+            Label {
+                Layout.fillWidth: true
+                text: repository.activity !== "" ? repository.activity : [repository.behind > 0 ? qsTr("%n to pull", "", repository.behind) : "", repository.ahead > 0 ? qsTr("%n to push", "", repository.ahead) : ""].filter(part => part !== "").join(", ")
+                elide: Text.ElideRight
+                font.pixelSize: 11
+                color: SystemColors.secondaryLabel
+            }
+            BarButton {
+                visible: repository.activity === "" && repository.behind > 0
+                implicitWidth: 22
+                implicitHeight: 20
+                icon.name: "arrow.down"
+                icon.width: 12
+                icon.height: 12
+                toolTip: qsTr("Pull")
+                onClicked: repository.pull()
+            }
+            BarButton {
+                visible: repository.activity === "" && repository.ahead > 0
+                implicitWidth: 22
+                implicitHeight: 20
+                icon.name: "arrow.up"
+                icon.width: 12
+                icon.height: 12
+                toolTip: qsTr("Push")
+                onClicked: repository.push()
+            }
+        }
+
         Label {
             Layout.fillWidth: true
             Layout.topMargin: 8
@@ -334,6 +377,22 @@ Item {
             text: qsTr("Commit All…")
             enabled: !repository.busy && repository.changeCount > 0
             onTriggered: page.commit(true)
+        }
+        MenuSeparator {}
+        MenuItem {
+            text: qsTr("Fetch")
+            enabled: repository.activity === ""
+            onTriggered: repository.fetch()
+        }
+        MenuItem {
+            text: qsTr("Pull")
+            enabled: repository.activity === "" && repository.hasUpstream
+            onTriggered: repository.pull()
+        }
+        MenuItem {
+            text: repository.hasUpstream ? qsTr("Push") : qsTr("Publish Branch")
+            enabled: repository.activity === ""
+            onTriggered: repository.push()
         }
     }
 }

@@ -31,6 +31,10 @@ stages marked as done.
   the index; not staged: the index against the work tree; ⌥F5 between
   changes), Open File beside it; an untracked or conflicted file opens as
   it is.
+  Fetch, Pull (fast-forward only) and Push in its menu (Publish Branch
+  without an upstream); what is to pull and push under the Commit button,
+  with ↓ and ↑. A remote's username, password or passphrase is asked by
+  Kode in a sheet.
 - **The tree**: each changed file's letter and color (M modified, A added,
   U untracked, R renamed, D deleted, ! conflicted), a dot on the folders
   above them, ignored files dimmed.

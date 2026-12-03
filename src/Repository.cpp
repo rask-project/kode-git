@@ -401,6 +401,55 @@ void Repository::run(
     });
 }
 
+void Repository::fetch()
+{
+    runRemote({QStringLiteral("fetch"), QStringLiteral("--prune")}, tr("Fetching…"));
+}
+
+void Repository::pull()
+{
+    runRemote({QStringLiteral("pull"), QStringLiteral("--ff-only")}, tr("Pulling…"));
+}
+
+void Repository::push()
+{
+    if (hasUpstream() || m_branch.detached()) {
+        runRemote({QStringLiteral("push")}, tr("Pushing…"));
+        return;
+    }
+    // Published to the first remote.
+    const QString branch{m_branch.name};
+    m_git.run(m_root, {QStringLiteral("remote")}, {}, [this, branch](const Git::Result &result) {
+        const QString remote{QString::fromUtf8(result.output).section(u'\n', 0, 0).trimmed()};
+        if (remote.isEmpty()) {
+            emit failed(tr("The repository has no remote to push to."));
+            return;
+        }
+        runRemote({QStringLiteral("push"), QStringLiteral("--set-upstream"), remote, branch}, tr("Publishing…"));
+    });
+}
+
+void Repository::runRemote(const QStringList &arguments, const QString &activity)
+{
+    if (!m_activity.isEmpty()) {
+        return;
+    }
+    m_activity = activity;
+    const bool pull{arguments.constFirst() == u"pull"};
+    run(arguments, {}, [this, pull](const Git::Result &result) {
+        m_activity.clear();
+        emit busyChanged();
+        if (!result.ok()) {
+            emit failed(messageOf(result));
+            return;
+        }
+        // A pull moves HEAD; the others only the remote's branches (read again by finish()).
+        if (pull) {
+            emit Events::shared().headChanged();
+        }
+    });
+}
+
 void Repository::finish(const Git::Result & /*result*/)
 {
     // Every view of the repository reads it again (this one too).
