@@ -2,6 +2,7 @@
 
 #include "Git.h"
 #include "Refs.h"
+#include "Remotes.h"
 #include "Status.h"
 
 #include <QAbstractListModel>
@@ -42,6 +43,9 @@ public:
         LockedRole,
         LockReasonRole,
         MissingRole,
+        HasUpstreamRole,
+        // Fetching, pulling or pushing (Remotes).
+        BusyRole,
     };
 
     explicit Worktrees(QObject *parent = nullptr);
@@ -67,6 +71,12 @@ public:
     // Its windows and documents closed first (Workspace.closeFolder(): a
     // document kept stops it); with changes and not `force`d: dirty(path).
     Q_INVOKABLE void remove(const QString &path, bool force);
+    // Its branch with its upstream, as Remotes does for the window's
+    // repository: pull then push; each alone; without an upstream, Push
+    // publishes it.
+    Q_INVOKABLE void sync(const QString &path);
+    Q_INVOKABLE void pull(const QString &path);
+    Q_INVOKABLE void push(const QString &path);
     Q_INVOKABLE void lock(const QString &path, const QString &reason);
     Q_INVOKABLE void unlock(const QString &path);
     Q_INVOKABLE void prune();
@@ -88,6 +98,8 @@ private:
 
     void read();
     void removeNow(const QString &path, bool force);
+    void runRemote(const QString &path, Remotes::Action action);
+    void activityChanged(const QUrl &root);
     void folderClosed(const QUrl &folder, bool closed);
     void readStatus(qint32 row);
     // Failures told; `dirtyPath`: a refused remove's (dirty()); `opened`: a folder opened once done.

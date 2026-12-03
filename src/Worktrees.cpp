@@ -40,6 +40,12 @@ Worktrees::Worktrees(QObject *parent) : QAbstractListModel{parent}
     connect(&m_refresh, &QTimer::timeout, this, &Worktrees::read);
     connect(&Events::shared(), &Events::indexChanged, &m_refresh, qOverload<>(&QTimer::start));
     connect(&Events::shared(), &Events::headChanged, &m_refresh, qOverload<>(&QTimer::start));
+    connect(&Remotes::shared(), &Remotes::activityChanged, this, &Worktrees::activityChanged);
+    connect(&Remotes::shared(), &Remotes::failed, this, [this](const QObject *requester, const QString &message) {
+        if (requester == this) {
+            emit failed(message);
+        }
+    });
     if (const sdk::Workspace *const workspace{sdk::Workspace::shared()}) {
         connect(workspace, &sdk::Workspace::folderClosed, this, &Worktrees::folderClosed);
     }
@@ -104,6 +110,10 @@ QVariant Worktrees::data(const QModelIndex &index, qint32 role) const
         return worktree.lockReason;
     case MissingRole:
         return worktree.missing();
+    case HasUpstreamRole:
+        return row.status.hasUpstream();
+    case BusyRole:
+        return !Remotes::shared().activity(urlOf(worktree.path)).isEmpty();
     default:
         return {};
     }
@@ -123,6 +133,8 @@ QHash<qint32, QByteArray> Worktrees::roleNames() const
         {LockedRole, "locked"},
         {LockReasonRole, "lockReason"},
         {MissingRole, "missing"},
+        {HasUpstreamRole, "hasUpstream"},
+        {BusyRole, "busy"},
     };
 }
 
@@ -184,7 +196,7 @@ void Worktrees::readStatus(qint32 row)
                 return;
             }
             m_rows[row].status = parseStatus(result.output).branch;
-            emit dataChanged(index(row), index(row), {AheadRole, BehindRole, ChangedRole});
+            emit dataChanged(index(row), index(row), {AheadRole, BehindRole, ChangedRole, HasUpstreamRole});
         }
     );
 }
@@ -263,6 +275,39 @@ void Worktrees::removeNow(const QString &path, bool force)
     }
     arguments.append(path);
     run(arguments, force ? QString{} : path);
+}
+
+void Worktrees::sync(const QString &path)
+{
+    runRemote(path, Remotes::Action::Sync);
+}
+
+void Worktrees::pull(const QString &path)
+{
+    runRemote(path, Remotes::Action::Pull);
+}
+
+void Worktrees::push(const QString &path)
+{
+    runRemote(path, Remotes::Action::Push);
+}
+
+void Worktrees::runRemote(const QString &path, Remotes::Action action)
+{
+    const auto found{std::ranges::find_if(m_rows, [&path](const Row &row) { return row.worktree.path == path; })};
+    if (found == m_rows.end() || found->worktree.missing()) {
+        return;
+    }
+    Remotes::shared().run(this, urlOf(path), found->status, action);
+}
+
+void Worktrees::activityChanged(const QUrl &root)
+{
+    for (qint32 row{0}; row < m_rows.size(); ++row) {
+        if (urlOf(m_rows.at(row).worktree.path) == root) {
+            emit dataChanged(index(row), index(row), {BusyRole});
+        }
+    }
 }
 
 void Worktrees::lock(const QString &path, const QString &reason)

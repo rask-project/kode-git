@@ -75,6 +75,8 @@ Column {
             required property bool locked
             required property string lockReason
             required property bool missing
+            required property bool hasUpstream
+            required property bool busy
 
             width: section.width
             height: 24
@@ -101,6 +103,8 @@ Column {
                     worktreeMenu.main = row.main;
                     worktreeMenu.locked = row.locked;
                     worktreeMenu.missing = row.missing;
+                    worktreeMenu.hasUpstream = row.hasUpstream;
+                    worktreeMenu.busy = row.busy;
                     worktreeMenu.popup();
                 }
             }
@@ -148,8 +152,14 @@ Column {
                     sourceSize: Qt.size(10, 10)
                     color: SystemColors.secondaryLabel
                 }
+                BusyIndicator {
+                    visible: row.busy
+                    running: row.busy
+                    Layout.preferredWidth: 14
+                    Layout.preferredHeight: 14
+                }
                 Label {
-                    visible: row.missing || row.ahead > 0 || row.behind > 0
+                    visible: !row.busy && (row.missing || row.ahead > 0 || row.behind > 0)
                     text: row.missing ? qsTr("missing") : [row.ahead > 0 ? `↑${row.ahead}` : "", row.behind > 0 ? `↓${row.behind}` : ""].filter(part => part !== "").join(" ")
                     font.pixelSize: 11
                     color: SystemColors.tertiaryLabel
@@ -166,6 +176,9 @@ Column {
         property bool main
         property bool locked
         property bool missing
+        property bool hasUpstream
+        property bool busy
+        readonly property bool remoteReady: !worktreeMenu.missing && !worktreeMenu.busy
 
         popupType: Popup.Native
 
@@ -178,6 +191,22 @@ Column {
             text: qsTr("Open in This Window")
             enabled: !worktreeMenu.missing && !worktreeMenu.current
             onTriggered: section.worktrees.open(worktreeMenu.path, true)
+        }
+        MenuSeparator {}
+        MenuItem {
+            text: qsTr("Sync")
+            enabled: worktreeMenu.remoteReady && worktreeMenu.hasUpstream
+            onTriggered: section.worktrees.sync(worktreeMenu.path)
+        }
+        MenuItem {
+            text: qsTr("Pull")
+            enabled: worktreeMenu.remoteReady && worktreeMenu.hasUpstream
+            onTriggered: section.worktrees.pull(worktreeMenu.path)
+        }
+        MenuItem {
+            text: worktreeMenu.hasUpstream ? qsTr("Push") : qsTr("Publish Branch")
+            enabled: worktreeMenu.remoteReady
+            onTriggered: section.worktrees.push(worktreeMenu.path)
         }
         MenuSeparator {}
         MenuItem {

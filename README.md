@@ -42,7 +42,8 @@ stages marked as done.
   Delete…. Then the worktrees: each one's folder and branch, changes and
   ↑ ↓, the main one and the window's marked; a click opens one in its own
   window, + makes one (a branch, existing or new, beside the repository in
-  `<repository>-worktrees/`), a right click: Open in This Window, Reveal in
+  `<repository>-worktrees/`), a right click: Open in This Window, Sync,
+  Pull, Push (Publish Branch without an upstream), Reveal in
   Finder, Copy Path, Lock…, Remove… (its windows closed first, unsaved
   documents asked about); Prune Missing and Repair in the
   title's menu.
