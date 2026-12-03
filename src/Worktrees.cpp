@@ -169,6 +169,8 @@ void Worktrees::read()
                 for (qint32 row{0}; row < m_rows.size(); ++row) {
                     readStatus(row);
                 }
+                // Switch Branch's list.
+                readBranches();
             }
             if (again) {
                 read();
@@ -343,6 +345,42 @@ void Worktrees::activityChanged(const QUrl &root)
             emit dataChanged(index(row), index(row), {BusyRole});
         }
     }
+}
+
+void Worktrees::switchBranch(const QString &path, const QString &branch)
+{
+    if (branch.startsWith(u'-')) {
+        return;
+    }
+    m_git.run(urlOf(path), {QStringLiteral("switch"), branch}, {}, [this](const Git::Result &result) {
+        emit Events::shared().headChanged();
+        if (!result.ok()) {
+            emit failed(messageOf(result));
+        }
+        emit finished();
+    });
+}
+
+void Worktrees::move(const QString &path, const QString &folder)
+{
+    const QString target{withoutSlash(folder.trimmed())};
+    if (target.isEmpty() || target == withoutSlash(path)) {
+        return;
+    }
+    m_git.run(
+        m_root,
+        {QStringLiteral("worktree"), QStringLiteral("move"), path, target},
+        {},
+        [this, path, target](const Git::Result &result) {
+            emit Events::shared().headChanged();
+            if (!result.ok()) {
+                emit failed(messageOf(result));
+            } else if (sdk::Workspace *const workspace{sdk::Workspace::shared()}) {
+                workspace->followMove(urlOf(path), urlOf(target));
+            }
+            emit finished();
+        }
+    );
 }
 
 void Worktrees::lock(const QString &path, const QString &reason)

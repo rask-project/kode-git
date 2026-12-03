@@ -178,6 +178,22 @@ Item {
         }
     }
 
+    // Move…: the worktree's new folder; open windows follow.
+    TextPrompt {
+        id: movePrompt
+
+        property string path
+
+        window: page.Window.window
+        text: qsTr("Move “%1”").arg(movePrompt.path.split("/").pop())
+        informativeText: qsTr("Its new folder (it must not exist yet).")
+        buttons: [qsTr("Move"), qsTr("Cancel")]
+        onFinished: (button, value) => {
+            if (button === 0)
+                worktreeModel.move(movePrompt.path, value);
+        }
+    }
+
     TextPrompt {
         id: lockPrompt
 
@@ -434,6 +450,11 @@ Item {
                         lockPrompt.path = path;
                         lockPrompt.value = "";
                         Qt.callLater(lockPrompt.open);
+                    }
+                    onMoveAsked: path => {
+                        movePrompt.path = path;
+                        movePrompt.value = path;
+                        Qt.callLater(movePrompt.open);
                     }
                     onRemoveAsked: path => {
                         removeWorktreeQuestion.path = path;

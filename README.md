@@ -44,7 +44,8 @@ stages marked as done.
   window, + makes one (a sheet: a new branch from HEAD, a branch or a
   commit, or an existing one, a remote's tracked by a new local branch; its
   folder, beside the repository in `<repository>-worktrees/` until typed;
-  opened in a new window or not), a right click: Open in This Window, Sync,
+  opened in a new window or not), a right click: Open in This Window,
+  Switch Branch ▸, Move… (its windows follow), Sync,
   Pull, Push (Publish Branch without an upstream), Reveal in
   Finder, Copy Path, Lock…, Remove… (its windows closed first, unsaved
   documents asked about); Prune Missing and Repair in the

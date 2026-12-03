@@ -88,6 +88,10 @@ public:
     Q_INVOKABLE void sync(const QString &path);
     Q_INVOKABLE void pull(const QString &path);
     Q_INVOKABLE void push(const QString &path);
+    // `branch` (a local one checked out nowhere) checked out there.
+    Q_INVOKABLE void switchBranch(const QString &path, const QString &branch);
+    // To `folder` (`git worktree move`); Kode's documents and windows follow.
+    Q_INVOKABLE void move(const QString &path, const QString &folder);
     Q_INVOKABLE void lock(const QString &path, const QString &reason);
     Q_INVOKABLE void unlock(const QString &path);
     Q_INVOKABLE void prune();

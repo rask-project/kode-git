@@ -25,6 +25,7 @@ Column {
     signal newWorktreeAsked
     signal lockAsked(string path)
     signal removeAsked(string path)
+    signal moveAsked(string path)
 
     SectionTitle {
         width: section.width
@@ -98,14 +99,14 @@ Column {
             TapHandler {
                 acceptedButtons: Qt.RightButton
                 onTapped: {
-                    worktreeMenu.path = row.path;
-                    worktreeMenu.current = row.current;
-                    worktreeMenu.main = row.main;
-                    worktreeMenu.locked = row.locked;
-                    worktreeMenu.missing = row.missing;
-                    worktreeMenu.hasUpstream = row.hasUpstream;
-                    worktreeMenu.busy = row.busy;
-                    worktreeMenu.popup();
+                    menuTarget.path = row.path;
+                    menuTarget.current = row.current;
+                    menuTarget.main = row.main;
+                    menuTarget.locked = row.locked;
+                    menuTarget.missing = row.missing;
+                    menuTarget.hasUpstream = row.hasUpstream;
+                    menuTarget.busy = row.busy;
+                    worktreeMenuLoader.active = true;
                 }
             }
 
@@ -168,8 +169,9 @@ Column {
         }
     }
 
-    Menu {
-        id: worktreeMenu
+    // The row right-clicked, for its menu.
+    QtObject {
+        id: menuTarget
 
         property string path
         property bool current
@@ -178,61 +180,102 @@ Column {
         property bool missing
         property bool hasUpstream
         property bool busy
-        readonly property bool remoteReady: !worktreeMenu.missing && !worktreeMenu.busy
+    }
 
-        popupType: Popup.Native
+    // A worktree's menu, made when right-clicked (its Switch Branch list as it is then), gone when closed.
+    Loader {
+        id: worktreeMenuLoader
 
-        MenuItem {
-            text: qsTr("Open in New Window")
-            enabled: !worktreeMenu.missing && !worktreeMenu.current
-            onTriggered: section.worktrees.open(worktreeMenu.path, false)
-        }
-        MenuItem {
-            text: qsTr("Open in This Window")
-            enabled: !worktreeMenu.missing && !worktreeMenu.current
-            onTriggered: section.worktrees.open(worktreeMenu.path, true)
-        }
-        MenuSeparator {}
-        MenuItem {
-            text: qsTr("Sync")
-            enabled: worktreeMenu.remoteReady && worktreeMenu.hasUpstream
-            onTriggered: section.worktrees.sync(worktreeMenu.path)
-        }
-        MenuItem {
-            text: qsTr("Pull")
-            enabled: worktreeMenu.remoteReady && worktreeMenu.hasUpstream
-            onTriggered: section.worktrees.pull(worktreeMenu.path)
-        }
-        MenuItem {
-            text: worktreeMenu.hasUpstream ? qsTr("Push") : qsTr("Publish Branch")
-            enabled: worktreeMenu.remoteReady
-            onTriggered: section.worktrees.push(worktreeMenu.path)
-        }
-        MenuSeparator {}
-        MenuItem {
-            text: qsTr("Reveal in Finder")
-            enabled: section.worktrees.local && !worktreeMenu.missing
-            onTriggered: section.worktrees.reveal(worktreeMenu.path)
-        }
-        MenuItem {
-            text: qsTr("Copy Path")
-            onTriggered: section.worktrees.copyPath(worktreeMenu.path)
-        }
-        MenuSeparator {}
-        MenuItem {
-            text: worktreeMenu.locked ? qsTr("Unlock") : qsTr("Lock…")
-            enabled: !worktreeMenu.main
-            onTriggered: {
-                if (worktreeMenu.locked)
-                    section.worktrees.unlock(worktreeMenu.path);
-                else
-                    section.lockAsked(worktreeMenu.path);
+        active: false
+        sourceComponent: Item {
+            Menu {
+                id: worktreeMenu
+
+                readonly property bool remoteReady: !menuTarget.missing && !menuTarget.busy
+
+                popupType: Popup.Native
+                onClosed: Qt.callLater(() => worktreeMenuLoader.active = false)
+                Component.onCompleted: worktreeMenu.popup()
+
+                MenuItem {
+                    text: qsTr("Open in New Window")
+                    enabled: !menuTarget.missing && !menuTarget.current
+                    onTriggered: section.worktrees.open(menuTarget.path, false)
+                }
+                MenuItem {
+                    text: qsTr("Open in This Window")
+                    enabled: !menuTarget.missing && !menuTarget.current
+                    onTriggered: section.worktrees.open(menuTarget.path, true)
+                }
+                MenuSeparator {}
+                Menu {
+                    id: switchMenu
+
+                    title: qsTr("Switch Branch")
+                    enabled: !menuTarget.missing && section.worktrees.freeBranches.length > 0
+
+                    Instantiator {
+                        model: section.worktrees.freeBranches
+
+                        delegate: MenuItem {
+                            required property string modelData
+
+                            text: modelData
+                            onTriggered: section.worktrees.switchBranch(menuTarget.path, modelData)
+                        }
+
+                        onObjectAdded: (index, object) => switchMenu.insertItem(index, object)
+                        onObjectRemoved: (index, object) => switchMenu.removeItem(object)
+                    }
+                }
+                MenuItem {
+                    text: qsTr("Move…")
+                    enabled: !menuTarget.main && !menuTarget.locked && !menuTarget.missing
+                    onTriggered: section.moveAsked(menuTarget.path)
+                }
+                MenuSeparator {}
+                MenuItem {
+                    text: qsTr("Sync")
+                    enabled: worktreeMenu.remoteReady && menuTarget.hasUpstream
+                    onTriggered: section.worktrees.sync(menuTarget.path)
+                }
+                MenuItem {
+                    text: qsTr("Pull")
+                    enabled: worktreeMenu.remoteReady && menuTarget.hasUpstream
+                    onTriggered: section.worktrees.pull(menuTarget.path)
+                }
+                MenuItem {
+                    text: menuTarget.hasUpstream ? qsTr("Push") : qsTr("Publish Branch")
+                    enabled: worktreeMenu.remoteReady
+                    onTriggered: section.worktrees.push(menuTarget.path)
+                }
+                MenuSeparator {}
+                MenuItem {
+                    text: qsTr("Reveal in Finder")
+                    enabled: section.worktrees.local && !menuTarget.missing
+                    onTriggered: section.worktrees.reveal(menuTarget.path)
+                }
+                MenuItem {
+                    text: qsTr("Copy Path")
+                    onTriggered: section.worktrees.copyPath(menuTarget.path)
+                }
+                MenuSeparator {}
+                MenuItem {
+                    text: menuTarget.locked ? qsTr("Unlock") : qsTr("Lock…")
+                    enabled: !menuTarget.main
+                    onTriggered: {
+                        if (menuTarget.locked)
+                            section.worktrees.unlock(menuTarget.path);
+                        else
+                            section.lockAsked(menuTarget.path);
+                    }
+                }
+                MenuItem {
+                    text: qsTr("Remove…")
+                    enabled: !menuTarget.main && !menuTarget.current && !menuTarget.locked
+                    onTriggered: section.removeAsked(menuTarget.path)
+                }
             }
-        }
-        MenuItem {
-            text: qsTr("Remove…")
-            enabled: !worktreeMenu.main && !worktreeMenu.current && !worktreeMenu.locked
-            onTriggered: section.removeAsked(worktreeMenu.path)
         }
     }
 
