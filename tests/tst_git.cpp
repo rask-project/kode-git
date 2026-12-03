@@ -1,6 +1,7 @@
 #include "Blame.h"
 #include "Groups.h"
 #include "Hunks.h"
+#include "Refs.h"
 #include "Status.h"
 
 #include <QTest>
@@ -22,6 +23,7 @@ private slots:
     void marksChanges();
     void patchesOneChange();
     void groupsTheChanges();
+    void readsTheBranches();
 };
 
 namespace
@@ -301,6 +303,26 @@ void TestGit::groupsTheChanges()
     QCOMPARE(pathsIn(status.files, Group::Changes), (QStringList{u"src/both.cpp"_s, u"gone.cpp"_s}));
     QCOMPARE(pathsIn(status.files, Group::Untracked), QStringList{u"notes.txt"_s});
     QVERIFY(rowsOf({}, 0U).isEmpty());
+}
+
+void TestGit::readsTheBranches()
+{
+    const QByteArray output{" \0refs/heads/feature\0origin/feature\0ahead 2, behind 1\0/work/feature\n"
+                            "*\0refs/heads/main\0origin/main\0\0/work/app\n"
+                            " \0refs/heads/old\0origin/old\0gone\0\n"
+                            " \0refs/remotes/origin/HEAD\0\0\0\n"
+                            " \0refs/remotes/origin/main\0\0\0\n"_ba};
+    const QList<BranchRef> branches{refsOf(output)};
+    QCOMPARE(branches.size(), 4);
+    QCOMPARE(branches.at(0).name, u"main"_s);
+    QVERIFY(branches.at(0).current());
+    QCOMPARE(branches.at(1).name, u"feature"_s);
+    QCOMPARE(branches.at(1).ahead, 2);
+    QCOMPARE(branches.at(1).behind, 1);
+    QCOMPARE(branches.at(1).worktree, u"/work/feature"_s);
+    QCOMPARE(branches.at(2).flags & BranchRef::Gone, BranchRef::Gone);
+    QCOMPARE(branches.at(3).name, u"origin/main"_s);
+    QVERIFY(branches.at(3).remote());
 }
 
 QTEST_GUILESS_MAIN(TestGit)

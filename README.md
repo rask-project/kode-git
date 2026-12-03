@@ -35,6 +35,9 @@ stages marked as done.
   without an upstream); what is to pull and push under the Commit button,
   with ↓ and ↑. A remote's username, password or passphrase is asked by
   Kode in a sheet.
+  Then the branches: the current one first, each against its upstream
+  (↑ ↓), the remotes' under their title; a click switches to one, + makes
+  a new one, a right click: Switch, New Branch From…, Rename…, Delete….
 - **The tree**: each changed file's letter and color (M modified, A added,
   U untracked, R renamed, D deleted, ! conflicted), a dot on the folders
   above them, ignored files dimmed.
@@ -90,6 +93,8 @@ publishes the zip and its SHA-256 on a GitHub Release.
   (`DocumentRef.setMarks()`); Revert (one undo step) and Stage (`git apply
   --cached`, with the index's lines around it as context: an index changed
   meanwhile refuses it).
+- `src/Branches`: the Git page's branches (`git for-each-ref`, parsed by
+  `src/Refs`) and their actions: switch, create, rename, delete.
 - `src/BranchStatus`: a folder's branch and its files' states (`git status
   --porcelain=v2 --branch -z --ignored`), the tree's through
   `Files::decorate()`.
@@ -100,7 +105,7 @@ publishes the zip and its SHA-256 on a GitHub Release.
   commit, checkout: each repository shown is watched, its git folder and
   `logs/HEAD`, the SDK's `FileWatch`), for the rest to read again;
   `headChanged()` only when HEAD's commit moved.
-- `src/Blame`, `src/Groups`, `src/Hunks`, `src/Status`: the parsers, marks
+- `src/Blame`, `src/Groups`, `src/Hunks`, `src/Refs`, `src/Status`: the parsers, marks
   and patches and the labels' text, colors and links, pure functions the
   tests reach (`git_core`).
 - `tests/tst_git.cpp`: their tests.

@@ -22,6 +22,8 @@ class Repository : public QAbstractListModel
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(QUrl folder READ folder WRITE setFolder NOTIFY folderChanged)
+    // The repository's root, once known.
+    Q_PROPERTY(QUrl root READ root NOTIFY changed)
     // In a repository (false until known, and outside one).
     Q_PROPERTY(bool known READ known NOTIFY changed)
     // Files with any change, and those staged.
@@ -59,6 +61,7 @@ public:
     [[nodiscard]] QUrl folder() const { return m_folder; }
     void setFolder(const QUrl &folder);
     [[nodiscard]] bool known() const noexcept { return !m_root.isEmpty(); }
+    [[nodiscard]] QUrl root() const { return m_root; }
     [[nodiscard]] qint64 changeCount() const noexcept { return m_changeCount; }
     [[nodiscard]] qint64 stagedCount() const noexcept { return m_stagedCount; }
     [[nodiscard]] QString branch() const { return m_branch.name; }

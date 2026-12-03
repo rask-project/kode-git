@@ -14,7 +14,8 @@ import KodePlugins.Git
 // The sidebar's Git page (docs/GIT.md, "The Git page"), as VS Code's Source
 // Control: Commit… (its message in a native sheet), then the changed files
 // by group (Conflicts, Staged, Changes, Untracked), each staged, unstaged or
-// discarded on its own or by group. Made while it shows.
+// discarded on its own or by group; then the branches (BranchList). Made
+// while it shows.
 Item {
     id: page
 
@@ -109,6 +110,82 @@ Item {
         onFinished: button => {
             if (button === 0)
                 repository.discard(discardQuestion.paths);
+        }
+    }
+
+    Branches {
+        id: branchModel
+
+        root: repository.root
+
+        onFailed: text => {
+            failure.informativeText = text;
+            failure.open();
+        }
+        onNotMerged: name => {
+            forceDeleteQuestion.name = name;
+            forceDeleteQuestion.text = qsTr("“%1” is not fully merged.").arg(name);
+            Qt.callLater(forceDeleteQuestion.open);
+        }
+    }
+
+    // New Branch…: its name, from HEAD or the branch it was asked on.
+    TextPrompt {
+        id: newBranchPrompt
+
+        property string from
+
+        window: page.Window.window
+        text: newBranchPrompt.from === "" ? qsTr("New Branch") : qsTr("New Branch From “%1”").arg(newBranchPrompt.from)
+        informativeText: qsTr("It is checked out once made.")
+        buttons: [qsTr("Create"), qsTr("Cancel")]
+        onFinished: (button, value) => {
+            if (button === 0 && value.trim() !== "")
+                branchModel.create(value, newBranchPrompt.from);
+        }
+    }
+
+    TextPrompt {
+        id: renamePrompt
+
+        property string name
+
+        window: page.Window.window
+        text: qsTr("Rename “%1”").arg(renamePrompt.name)
+        buttons: [qsTr("Rename"), qsTr("Cancel")]
+        onFinished: (button, value) => {
+            if (button === 0 && value.trim() !== "" && value.trim() !== renamePrompt.name)
+                branchModel.rename(renamePrompt.name, value);
+        }
+    }
+
+    Alert {
+        id: deleteQuestion
+
+        property string name
+
+        window: page.Window.window
+        style: Alert.Warning
+        text: qsTr("Delete the branch “%1”?").arg(deleteQuestion.name)
+        buttons: [qsTr("Delete"), qsTr("Cancel")]
+        onFinished: button => {
+            if (button === 0)
+                branchModel.remove(deleteQuestion.name, false);
+        }
+    }
+
+    Alert {
+        id: forceDeleteQuestion
+
+        property string name
+
+        window: page.Window.window
+        style: Alert.Warning
+        informativeText: qsTr("Its commits not merged elsewhere are lost.")
+        buttons: [qsTr("Delete Anyway"), qsTr("Cancel")]
+        onFinished: button => {
+            if (button === 0)
+                branchModel.remove(forceDeleteQuestion.name, true);
         }
     }
 
@@ -226,6 +303,26 @@ Item {
             model: repository
 
             ScrollBar.vertical: OverlayScrollBar {}
+
+            footer: BranchList {
+                width: list.width
+                topPadding: 6
+                branches: branchModel
+                onNewBranchAsked: from => {
+                    newBranchPrompt.from = from;
+                    newBranchPrompt.value = "";
+                    Qt.callLater(newBranchPrompt.open);
+                }
+                onRenameAsked: name => {
+                    renamePrompt.name = name;
+                    renamePrompt.value = name;
+                    Qt.callLater(renamePrompt.open);
+                }
+                onDeleteAsked: name => {
+                    deleteQuestion.name = name;
+                    Qt.callLater(deleteQuestion.open);
+                }
+            }
 
             delegate: Item {
                 id: row
