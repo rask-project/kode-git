@@ -16,8 +16,9 @@ namespace kode::plugins::git
 {
 
 // The conflicts git left in the active document (docs/GIT.md, "Conflicts"):
-// each block's parts tinted (current, base, incoming), the one at the caret
-// resolved by a side, the caret taken to the next or previous one.
+// each block's parts tinted (current, base, incoming), links on its first
+// line (Accept Current / Incoming / Both, as VS Code's) and the one at the
+// caret resolved by a side, the caret taken to the next or previous one.
 class Conflicts : public QObject
 {
     Q_OBJECT
@@ -43,6 +44,8 @@ private:
     void scan();
     void accept(ConflictSide side);
     void go(bool forward);
+    // A link on a block's first line clicked.
+    void triggered(qint64 line, const QString &key);
 
     QTimer m_scanTimer;
     QPointer<sdk::DocumentRef> m_document;

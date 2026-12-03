@@ -66,7 +66,8 @@ stages marked as done.
   branch shows it too (`MERGING`, `REBASING 3/7`), a click on it Continue,
   Skip, Abort.
 - **Conflicts in place**: each block git left in the active document
-  tinted (current green, incoming blue, markers and a diff3 base grey);
+  tinted (current green, incoming blue, markers and a diff3 base grey),
+  Accept Current / Incoming / Both Changes as links on its first line;
   Edit > Accept Current / Incoming / Both Changes on the block at the
   caret (one undo step), Navigate > Next / Previous Conflict (round the
   end). Staging the file (the Git page's Merge Changes) marks it resolved.

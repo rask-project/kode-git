@@ -47,6 +47,22 @@ constexpr qint64 mostLength{qint64{8} * 1024 * 1024};
     return bands;
 }
 
+const QString currentKey{QStringLiteral("current")};
+const QString incomingKey{QStringLiteral("incoming")};
+const QString bothKey{QStringLiteral("both")};
+
+[[nodiscard]] QList<sdk::LineAction> actionsOf(const QList<Conflict> &conflicts)
+{
+    QList<sdk::LineAction> actions;
+    actions.reserve(conflicts.size() * 3);
+    for (const Conflict &conflict : conflicts) {
+        actions.append({.key = currentKey, .text = Conflicts::tr("Accept Current Change"), .line = conflict.start});
+        actions.append({.key = incomingKey, .text = Conflicts::tr("Accept Incoming Change"), .line = conflict.start});
+        actions.append({.key = bothKey, .text = Conflicts::tr("Accept Both Changes"), .line = conflict.start});
+    }
+    return actions;
+}
+
 [[nodiscard]] sdk::ViewRef *activeView()
 {
     const sdk::Workspace *const workspace{sdk::Workspace::shared()};
@@ -103,6 +119,8 @@ void Conflicts::scan()
     }
     m_conflicts = std::move(conflicts);
     document->setBands(bandsOf(m_conflicts));
+    document->setActions(actionsOf(m_conflicts));
+    connect(document, &sdk::DocumentRef::actionTriggered, this, &Conflicts::triggered, Qt::UniqueConnection);
     emit countChanged();
 }
 
@@ -144,6 +162,29 @@ void Conflicts::accept(ConflictSide side)
         caretAfter
     );
     scan();
+}
+
+void Conflicts::triggered(qint64 line, const QString &key)
+{
+    // Any document with links, active or not.
+    auto *const document{qobject_cast<sdk::DocumentRef *>(sender())};
+    if (document == nullptr) {
+        return;
+    }
+    const QString text{document->text()};
+    const QList<Conflict> conflicts{conflictsIn(text)};
+    const auto found{std::ranges::find(conflicts, line, &Conflict::start)};
+    if (found == conflicts.end()) {
+        return;
+    }
+    const ConflictSide side{
+        key == currentKey ? ConflictSide::Current : (key == incomingKey ? ConflictSide::Incoming : ConflictSide::Both)
+    };
+    const Resolution resolution{resolve(text, *found, side)};
+    document->applyEdits(
+        {{.position = resolution.position, .count = resolution.count, .text = resolution.text}},
+        document->version()
+    );
 }
 
 void Conflicts::next()
