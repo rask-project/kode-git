@@ -5,6 +5,7 @@
 #include "Log.h"
 #include "Operation.h"
 #include "Refs.h"
+#include "Stash.h"
 #include "Status.h"
 
 #include <QTest>
@@ -31,6 +32,7 @@ private slots:
     void readsTheHistory();
     void readsTheOperation();
     void resolvesConflicts();
+    void readsTheStashes();
 };
 
 namespace
@@ -471,6 +473,27 @@ void TestGit::resolvesConflicts()
     QVERIFY(conflictsIn(u"<<<<<<< HEAD\nx\n>>>>>>> f\n"_s).isEmpty());
     QVERIFY(conflictsIn(u"<<<<<<< HEAD\nx\n========\ny\n>>>>>>> f\n"_s).isEmpty());
     QVERIFY(conflictsIn(u"a <<<<<<< b\n=======\n>>>>>>> f\n"_s).isEmpty());
+}
+
+void TestGit::readsTheStashes()
+{
+    const QList<StashEntry> stashes{stashesOf("stash@{0}\x1f"
+                                              "0a0a\x1f"
+                                              "1700000100\x1f"
+                                              "On feature/x: half the parser\0"
+                                              "stash@{1}\x1f"
+                                              "1b1b\x1f"
+                                              "1700000000\x1f"
+                                              "WIP on main: a1b2c3d Fix the build\0"_ba)};
+    QCOMPARE(stashes.size(), 2);
+    QCOMPARE(stashes.at(0).ref, u"stash@{0}"_s);
+    QCOMPARE(stashes.at(1).hash, u"1b1b"_s);
+    QCOMPARE(stashes.at(0).branch, u"feature/x"_s);
+    QCOMPARE(stashes.at(0).message, u"half the parser"_s);
+    QCOMPARE(stashes.at(0).time, 1700000100);
+    QCOMPARE(stashes.at(1).branch, u"main"_s);
+    QCOMPARE(stashes.at(1).message, u"Fix the build"_s);
+    QVERIFY(stashesOf("").isEmpty());
 }
 
 QTEST_GUILESS_MAIN(TestGit)

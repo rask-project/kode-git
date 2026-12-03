@@ -176,6 +176,45 @@ Item {
         }
     }
 
+    Stashes {
+        id: stashModel
+
+        root: repository.root
+
+        onFailed: text => {
+            failure.informativeText = text;
+            failure.open();
+        }
+    }
+
+    TextPrompt {
+        id: stashPrompt
+
+        window: page.Window.window
+        text: qsTr("Stash Changes")
+        informativeText: qsTr("A message for it (optional). New files stay unless included.")
+        buttons: [qsTr("Stash"), qsTr("Cancel"), qsTr("Include New Files")]
+        onFinished: (button, value) => {
+            if (button === 0 || button === 2)
+                stashModel.stash(value, button === 2);
+        }
+    }
+
+    Alert {
+        id: dropQuestion
+
+        property string ref
+
+        window: page.Window.window
+        style: Alert.Warning
+        text: qsTr("Drop the stash?")
+        buttons: [qsTr("Drop"), qsTr("Cancel")]
+        onFinished: button => {
+            if (button === 0)
+                stashModel.drop(dropQuestion.ref);
+        }
+    }
+
     Worktrees {
         id: worktreeModel
 
@@ -531,6 +570,19 @@ Item {
                     onRemoveAsked: path => {
                         removeWorktreeQuestion.path = path;
                         Qt.callLater(removeWorktreeQuestion.open);
+                    }
+                }
+                StashList {
+                    width: parent.width
+                    stashes: stashModel
+                    onStashAsked: {
+                        stashPrompt.value = "";
+                        Qt.callLater(stashPrompt.open);
+                    }
+                    onDropAsked: (ref, message) => {
+                        dropQuestion.ref = ref;
+                        dropQuestion.informativeText = qsTr("“%1” is deleted.").arg(message);
+                        Qt.callLater(dropQuestion.open);
                     }
                 }
                 HistoryList {
