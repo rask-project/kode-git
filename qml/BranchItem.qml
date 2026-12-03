@@ -14,6 +14,7 @@ import KodePlugins.Git
 // The window's branch in its status bar (docs/GIT.md, section 4): the
 // branch (the commit when detached), a dot while the work tree has changes,
 // ahead and behind its upstream; a click: the branch menu (BranchMenu).
+// A merge, rebase… stopped midway: its badge, a click on it Continue, Skip, Abort.
 Row {
     id: item
 
@@ -100,6 +101,20 @@ Row {
     }
 
     Alert {
+        id: abortQuestion
+
+        window: item.Window.window
+        style: Alert.Warning
+        text: qsTr("Abort?")
+        informativeText: qsTr("The repository goes back to how it was before it started: the conflicts resolved so far are lost.")
+        buttons: [qsTr("Abort"), qsTr("Cancel")]
+        onFinished: button => {
+            if (button === 0)
+                operationState.abort();
+        }
+    }
+
+    Alert {
         id: failure
 
         window: item.Window.window
@@ -158,6 +173,8 @@ Row {
         id: operationState
 
         root: branch.root
+
+        onFailed: message => branch.failed(message)
     }
     Rectangle {
         visible: operationState.badge !== ""
@@ -166,6 +183,36 @@ Row {
         implicitHeight: 15
         radius: 7.5
         color: Qt.alpha("#e0903a", 0.25)
+
+        // Its own menu, not the branch's.
+        TapHandler {
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: operationMenu.popup()
+        }
+
+        Menu {
+            id: operationMenu
+
+            popupType: Popup.Native
+
+            MenuItem {
+                text: qsTr("Continue")
+                enabled: !operationState.busy
+                onTriggered: operationState.continueOperation()
+            }
+            MenuItem {
+                text: qsTr("Skip")
+                visible: operationState.canSkip
+                enabled: !operationState.busy
+                onTriggered: operationState.skip()
+            }
+            MenuSeparator {}
+            MenuItem {
+                text: qsTr("Abort…")
+                enabled: !operationState.busy
+                onTriggered: Qt.callLater(abortQuestion.open)
+            }
+        }
 
         Label {
             id: badgeLabel

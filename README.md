@@ -63,7 +63,8 @@ stages marked as done.
   a bar on top of the Git page says what ("Rebasing topic onto a1b2c3d",
   "3 of 7") and the files with conflicts left; Continue once none is left
   (git's prepared message kept), Skip, Abort (asked); the status bar's
-  branch shows it too (`MERGING`, `REBASING 3/7`).
+  branch shows it too (`MERGING`, `REBASING 3/7`), a click on it Continue,
+  Skip, Abort.
 - **Conflicts in place**: each block git left in the active document
   tinted (current green, incoming blue, markers and a diff3 base grey);
   Edit > Accept Current / Incoming / Both Changes on the block at the
