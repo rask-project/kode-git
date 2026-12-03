@@ -192,7 +192,7 @@ void RepositoryState::run(OperationStep step)
     }
     m_busy = 1U;
     emit busyChanged();
-    m_git.run(m_root, arguments, {}, [this](const Git::Result &result) {
+    m_git.runMerging(m_root, arguments, [this](const Git::Result &result) {
         m_busy = 0U;
         emit busyChanged();
         // A rebase's next commit stopping on conflicts: the bar shows it.

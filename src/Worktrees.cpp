@@ -237,7 +237,7 @@ const Worktrees::Row *Worktrees::rowAt(const QString &path) const
 
 void Worktrees::runIn(const QString &path, const QStringList &arguments)
 {
-    m_git.run(urlOf(path), arguments, {}, [this, path](const Git::Result &result) {
+    m_git.runMerging(urlOf(path), arguments, [this, path](const Git::Result &result) {
         emit Events::shared().headChanged();
         emit Events::shared().indexChanged();
         if (stoppedOnConflicts(result)) {

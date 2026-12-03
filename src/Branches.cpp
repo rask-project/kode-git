@@ -191,7 +191,7 @@ void Branches::run(const QStringList &arguments, const QString &unmerged, const 
     if (m_root.isEmpty()) {
         return;
     }
-    m_git.run(m_root, arguments, {}, [this, unmerged, switching](const Git::Result &result) {
+    m_git.runMerging(m_root, arguments, [this, unmerged, switching](const Git::Result &result) {
         // Every view of the repository reads it again.
         emit Events::shared().headChanged();
         emit Events::shared().indexChanged();
@@ -251,10 +251,9 @@ void Branches::switchWithStash(const QString &name)
         m_git.run(m_root, switching, {}, [this](const Git::Result &switched) {
             // Switched or not, the changes come back (to the branch left, when the switch failed).
             const QString refused{switched.ok() ? QString{} : messageOf(switched)};
-            m_git.run(
+            m_git.runMerging(
                 m_root,
                 {QStringLiteral("stash"), QStringLiteral("pop")},
-                {},
                 [this, refused](const Git::Result &popped) {
                     emit Events::shared().headChanged();
                     emit Events::shared().indexChanged();

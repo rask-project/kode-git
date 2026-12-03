@@ -110,11 +110,14 @@ void Remotes::start(const QObject *requester, const QUrl &root, const QStringLis
     m_activity.insert(root, activity);
     emit activityChanged(root);
     updateNotification();
-    m_git.run(root, arguments, {}, [this, requester, root](const Git::Result &result) {
+    // A pull that rebases may stop on conflicts: resolved in place (the operation's bar), not a failure.
+    m_git.runMerging(root, arguments, [this, requester, root](const Git::Result &result) {
         if (!result.ok()) {
             m_pushAfter.remove(root);
             finish(root);
-            emit failed(requester, fullMessageOf(result));
+            if (!stoppedOnConflicts(result)) {
+                emit failed(requester, fullMessageOf(result));
+            }
             return;
         }
         if (m_pushAfter.contains(root)) {

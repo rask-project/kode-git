@@ -405,7 +405,7 @@ void History::checkout(const QString &hash)
 
 void History::run(const QStringList &arguments)
 {
-    m_git.run(m_root, arguments, {}, [this](const Git::Result &result) {
+    m_git.runMerging(m_root, arguments, [this](const Git::Result &result) {
         // Conflicts are resolved in place (the operation's bar).
         if (!result.ok() && !stoppedOnConflicts(result)) {
             emit failed(messageOf(result));

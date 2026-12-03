@@ -28,7 +28,9 @@ public:
         QByteArray output;
         QString error;
         // -1: it did not run or end by itself.
-        qint64 exitCode{-1};
+        qint32 exitCode{-1};
+        // runMerging(): it stopped with unmerged files (conflicts), whatever git's language.
+        quint32 conflicted{0U};
 
         [[nodiscard]] bool ok() const noexcept { return exitCode == 0; }
     };
@@ -43,6 +45,9 @@ public:
 
     // `input` written to its stdin, which then closes.
     void run(const QUrl &folder, const QStringList &arguments, const QByteArray &input, Done done);
+    // As run(), for what may stop on conflicts (merge, rebase, cherry-pick, revert, stash pop): on a failure
+    // the index's unmerged entries are listed, `conflicted` set when there are any.
+    void runMerging(const QUrl &folder, const QStringList &arguments, Done done);
 
 private:
     struct DeleteLater {

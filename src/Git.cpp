@@ -65,12 +65,26 @@ void Git::finished(const sdk::Process *process)
     run.done(result);
 }
 
+void Git::runMerging(const QUrl &folder, const QStringList &arguments, Done done)
+{
+    run(folder, arguments, {}, [this, folder, done = std::move(done)](const Result &result) mutable {
+        if (result.ok()) {
+            done(result);
+            return;
+        }
+        run(folder,
+            {QStringLiteral("ls-files"), QStringLiteral("--unmerged"), QStringLiteral("-z")},
+            {},
+            [stopped = result, done = std::move(done)](const Result &unmerged) mutable {
+                stopped.conflicted = unmerged.ok() && !unmerged.output.isEmpty() ? 1U : 0U;
+                done(stopped);
+            });
+    });
+}
+
 bool stoppedOnConflicts(const Git::Result &result)
 {
-    const auto says{[&result](const char *text) {
-        return result.output.contains(text) || result.error.contains(QLatin1String{text});
-    }};
-    return !result.ok() && (says("CONFLICT") || says("could not apply") || says("Merge conflict"));
+    return !result.ok() && result.conflicted != 0U;
 }
 
 QString messageOf(const Git::Result &result)
