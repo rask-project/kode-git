@@ -39,7 +39,12 @@ stages marked as done.
   Then the branches: the current one first, each against its upstream
   (↑ ↓), the remotes' under their title; a click switches to one, + makes
   a new one, a right click: Switch, New Branch From…, Set Upstream…, Rename…,
-  Delete….
+  Delete…. Then the worktrees: each one's folder and branch, changes and
+  ↑ ↓, the main one and the window's marked; a click opens one in its own
+  window, + makes one (a branch, existing or new, beside the repository in
+  `<repository>-worktrees/`), a right click: Open in This Window, Reveal in
+  Finder, Copy Path, Lock…, Remove…; Prune Missing and Repair in the
+  title's menu.
 - **The tree**: each changed file's letter and color (M modified, A added,
   U untracked, R renamed, D deleted, ! conflicted), a dot on the folders
   above them, ignored files dimmed.
@@ -102,6 +107,10 @@ publishes the zip and its SHA-256 on a GitHub Release.
   while one runs).
 - `src/Branches`: the Git page's branches (`git for-each-ref`, parsed by
   `src/Refs`) and their actions: switch, create, rename, delete.
+- `src/Worktrees`: the Git page's worktrees (`git worktree list
+  --porcelain -z`, parsed by `src/Refs`), each one's `git status`, and
+  their actions: open (`Workspace.openFolder()`), add, remove, lock,
+  prune, repair.
 - `src/BranchStatus`: a folder's branch and its files' states (`git status
   --porcelain=v2 --branch -z --ignored`), the tree's through
   `Files::decorate()`.

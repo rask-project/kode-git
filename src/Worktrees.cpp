@@ -1,0 +1,300 @@
+#include "Worktrees.h"
+
+#include "Events.h"
+
+#include <Kode/Sdk/Workspace.h>
+
+#include <QClipboard>
+#include <QGuiApplication>
+#include <QProcess>
+
+#include <algorithm>
+
+namespace kode::plugins::git
+{
+
+namespace
+{
+
+[[nodiscard]] QString messageOf(const Git::Result &result)
+{
+    const QString error{result.error.trimmed()};
+    return error.isEmpty() ? QString::fromUtf8(result.output).trimmed() : error;
+}
+
+[[nodiscard]] QString withoutSlash(QString path)
+{
+    if (path.size() > 1 && path.endsWith(u'/')) {
+        path.chop(1);
+    }
+    return path;
+}
+
+} // namespace
+
+Worktrees::Worktrees(QObject *parent) : QAbstractListModel{parent}
+{
+    m_refresh.setSingleShot(true);
+    m_refresh.setInterval(100);
+    connect(&m_refresh, &QTimer::timeout, this, &Worktrees::read);
+    connect(&Events::shared(), &Events::indexChanged, &m_refresh, qOverload<>(&QTimer::start));
+    connect(&Events::shared(), &Events::headChanged, &m_refresh, qOverload<>(&QTimer::start));
+    connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+        if (state == Qt::ApplicationActive) {
+            m_refresh.start();
+        }
+    });
+}
+
+void Worktrees::setRoot(const QUrl &root)
+{
+    if (root == m_root) {
+        return;
+    }
+    m_root = root;
+    beginResetModel();
+    m_rows.clear();
+    endResetModel();
+    emit rootChanged();
+    emit changed();
+    m_refresh.start();
+}
+
+qint64 Worktrees::missingCount() const noexcept
+{
+    return std::ranges::count_if(m_rows, [](const Row &row) { return row.worktree.missing(); });
+}
+
+qint32 Worktrees::rowCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : static_cast<qint32>(m_rows.size());
+}
+
+QVariant Worktrees::data(const QModelIndex &index, qint32 role) const
+{
+    if (!checkIndex(index, CheckIndexOption::IndexIsValid)) {
+        return {};
+    }
+    const Row &row{m_rows.at(index.row())};
+    const WorktreeRef &worktree{row.worktree};
+    switch (role) {
+    case PathRole:
+        return worktree.path;
+    case NameRole:
+        return worktree.path.section(u'/', -1);
+    case BranchRole:
+        return worktree.branch.isEmpty() ? worktree.head.left(7) : worktree.branch;
+    case AheadRole:
+        return row.status.ahead;
+    case BehindRole:
+        return row.status.behind;
+    case ChangedRole:
+        return row.status.hasChanges();
+    case CurrentRole:
+        return withoutSlash(worktree.path) == withoutSlash(m_root.path());
+    case MainRole:
+        return worktree.main();
+    case LockedRole:
+        return worktree.locked();
+    case LockReasonRole:
+        return worktree.lockReason;
+    case MissingRole:
+        return worktree.missing();
+    default:
+        return {};
+    }
+}
+
+QHash<qint32, QByteArray> Worktrees::roleNames() const
+{
+    return {
+        {PathRole, "path"},
+        {NameRole, "name"},
+        {BranchRole, "branch"},
+        {AheadRole, "ahead"},
+        {BehindRole, "behind"},
+        {ChangedRole, "changed"},
+        {CurrentRole, "current"},
+        {MainRole, "main"},
+        {LockedRole, "locked"},
+        {LockReasonRole, "lockReason"},
+        {MissingRole, "missing"},
+    };
+}
+
+void Worktrees::read()
+{
+    if (m_root.isEmpty()) {
+        return;
+    }
+    // One read at a time: another asked meanwhile follows it.
+    if (m_reading != 0U) {
+        m_reading = 2U;
+        return;
+    }
+    m_reading = 1U;
+    const QUrl root{m_root};
+    m_git.run(
+        root,
+        {QStringLiteral("worktree"), QStringLiteral("list"), QStringLiteral("--porcelain"), QStringLiteral("-z")},
+        {},
+        [this, root](const Git::Result &result) {
+            const bool again{m_reading == 2U || root != m_root};
+            m_reading = 0U;
+            if (root == m_root) {
+                ++m_generation;
+                beginResetModel();
+                m_rows.clear();
+                for (WorktreeRef &worktree : result.ok() ? worktreesOf(result.output) : QList<WorktreeRef>{}) {
+                    m_rows.append({.worktree = std::move(worktree), .status = {}});
+                }
+                endResetModel();
+                emit changed();
+                for (qint32 row{0}; row < m_rows.size(); ++row) {
+                    readStatus(row);
+                }
+            }
+            if (again) {
+                read();
+            }
+        }
+    );
+}
+
+void Worktrees::readStatus(qint32 row)
+{
+    if (m_rows.at(row).worktree.missing()) {
+        return;
+    }
+    const quint32 generation{m_generation};
+    m_git.run(
+        urlOf(m_rows.at(row).worktree.path),
+        {QStringLiteral("status"),
+         QStringLiteral("--porcelain=v2"),
+         QStringLiteral("--branch"),
+         QStringLiteral("-z"),
+         QStringLiteral("--untracked-files=no")},
+        {},
+        [this, row, generation](const Git::Result &result) {
+            if (generation != m_generation || row >= m_rows.size() || !result.ok()) {
+                return;
+            }
+            m_rows[row].status = parseStatus(result.output).branch;
+            emit dataChanged(index(row), index(row), {AheadRole, BehindRole, ChangedRole});
+        }
+    );
+}
+
+QUrl Worktrees::urlOf(const QString &path) const
+{
+    QUrl url{m_root};
+    url.setPath(path);
+    return url;
+}
+
+void Worktrees::open(const QString &path, bool here) const
+{
+    if (sdk::Workspace *const workspace{sdk::Workspace::shared()}) {
+        workspace->openFolder(urlOf(path), here);
+    }
+}
+
+QString Worktrees::folderFor(const QString &branch) const
+{
+    // Beside the main worktree, whichever the window is on.
+    const auto main{std::ranges::find_if(m_rows, [](const Row &row) { return row.worktree.main(); })};
+    return worktreeFolder(main != m_rows.end() ? main->worktree.path : m_root.path(), branch.trimmed());
+}
+
+void Worktrees::add(const QString &branch, const QString &folder)
+{
+    const QString name{branch.trimmed()};
+    const QString path{folder.trimmed().isEmpty() ? folderFor(name) : folder.trimmed()};
+    // An existing local branch is checked out there; another name makes one from HEAD.
+    m_git.run(
+        m_root,
+        {QStringLiteral("rev-parse"),
+         QStringLiteral("--verify"),
+         QStringLiteral("--quiet"),
+         QStringLiteral("refs/heads/") + name},
+        {},
+        [this, name, path](const Git::Result &exists) {
+            run(exists.ok()
+                    ? QStringList{QStringLiteral("worktree"), QStringLiteral("add"), path, name}
+                    : QStringList{QStringLiteral("worktree"), QStringLiteral("add"), QStringLiteral("-b"), name, path},
+                {},
+                path);
+        }
+    );
+}
+
+void Worktrees::remove(const QString &path, bool force)
+{
+    QStringList arguments{QStringLiteral("worktree"), QStringLiteral("remove")};
+    if (force) {
+        arguments.append(QStringLiteral("--force"));
+    }
+    arguments.append(path);
+    run(arguments, force ? QString{} : path);
+}
+
+void Worktrees::lock(const QString &path, const QString &reason)
+{
+    QStringList arguments{QStringLiteral("worktree"), QStringLiteral("lock")};
+    if (!reason.trimmed().isEmpty()) {
+        arguments.append({QStringLiteral("--reason"), reason.trimmed()});
+    }
+    arguments.append(path);
+    run(arguments);
+}
+
+void Worktrees::unlock(const QString &path)
+{
+    run({QStringLiteral("worktree"), QStringLiteral("unlock"), path});
+}
+
+void Worktrees::prune()
+{
+    run({QStringLiteral("worktree"), QStringLiteral("prune")});
+}
+
+void Worktrees::repair()
+{
+    run({QStringLiteral("worktree"), QStringLiteral("repair")});
+}
+
+void Worktrees::reveal(const QString &path) const
+{
+    if (local()) {
+        QProcess::startDetached(QStringLiteral("/usr/bin/open"), {QStringLiteral("-R"), path});
+    }
+}
+
+void Worktrees::copyPath(const QString &path) const
+{
+    QGuiApplication::clipboard()->setText(path);
+}
+
+void Worktrees::run(const QStringList &arguments, const QString &dirtyPath, const QString &opened)
+{
+    if (m_root.isEmpty()) {
+        return;
+    }
+    m_git.run(m_root, arguments, {}, [this, dirtyPath, opened](const Git::Result &result) {
+        emit Events::shared().headChanged();
+        if (result.ok()) {
+            if (!opened.isEmpty()) {
+                open(opened, false);
+            }
+            return;
+        }
+        const QString message{messageOf(result)};
+        if (!dirtyPath.isEmpty() && message.contains(u"--force")) {
+            emit dirty(dirtyPath);
+            return;
+        }
+        emit failed(message);
+    });
+}
+
+} // namespace kode::plugins::git

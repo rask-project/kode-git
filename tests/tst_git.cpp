@@ -24,6 +24,7 @@ private slots:
     void patchesOneChange();
     void groupsTheChanges();
     void readsTheBranches();
+    void readsTheWorktrees();
 };
 
 namespace
@@ -323,6 +324,26 @@ void TestGit::readsTheBranches()
     QCOMPARE(branches.at(2).flags & BranchRef::Gone, BranchRef::Gone);
     QCOMPARE(branches.at(3).name, u"origin/main"_s);
     QVERIFY(branches.at(3).remote());
+}
+
+void TestGit::readsTheWorktrees()
+{
+    const QByteArray output{
+        "worktree /work/app\0HEAD 1111\0branch refs/heads/main\0\0"
+        "worktree /work/app-worktrees/feature-x\0HEAD 2222\0branch refs/heads/feature/x\0locked on a disk\0\0"
+        "worktree /gone\0HEAD 3333\0detached\0prunable gitdir file points to non-existent location\0\0"_ba
+    };
+    const QList<WorktreeRef> worktrees{worktreesOf(output)};
+    QCOMPARE(worktrees.size(), 3);
+    QVERIFY(worktrees.at(0).main());
+    QCOMPARE(worktrees.at(0).branch, u"main"_s);
+    QCOMPARE(worktrees.at(1).branch, u"feature/x"_s);
+    QVERIFY(worktrees.at(1).locked());
+    QCOMPARE(worktrees.at(1).lockReason, u"on a disk"_s);
+    QVERIFY(!worktrees.at(1).main());
+    QVERIFY(worktrees.at(2).missing());
+    QCOMPARE(worktrees.at(2).flags & WorktreeRef::Detached, WorktreeRef::Detached);
+    QCOMPARE(worktreeFolder(u"/work/app"_s, u"feature/x"_s), u"/work/app-worktrees/feature-x"_s);
 }
 
 QTEST_GUILESS_MAIN(TestGit)

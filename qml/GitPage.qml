@@ -145,6 +145,82 @@ Item {
         }
     }
 
+    Worktrees {
+        id: worktreeModel
+
+        root: repository.root
+
+        onFailed: text => {
+            failure.informativeText = text;
+            failure.open();
+        }
+        onDirty: path => {
+            forceRemoveQuestion.path = path;
+            Qt.callLater(forceRemoveQuestion.open);
+        }
+    }
+
+    // New Worktree…: a branch, an existing one or a new one from HEAD; beside the repository, opened once made.
+    TextPrompt {
+        id: newWorktreePrompt
+
+        window: page.Window.window
+        text: qsTr("New Worktree")
+        informativeText: qsTr("A branch: an existing one, or a new one from HEAD. Its folder goes beside the repository (%1); it opens in a new window.").arg(worktreeModel.newFolders + "<branch>")
+        buttons: [qsTr("Create"), qsTr("Cancel")]
+        onFinished: (button, value) => {
+            if (button === 0 && value.trim() !== "")
+                worktreeModel.add(value, "");
+        }
+    }
+
+    TextPrompt {
+        id: lockPrompt
+
+        property string path
+
+        window: page.Window.window
+        text: qsTr("Lock “%1”").arg(lockPrompt.path.split("/").pop())
+        informativeText: qsTr("Prune and remove leave it alone. Why (optional)?")
+        buttons: [qsTr("Lock"), qsTr("Cancel")]
+        onFinished: (button, value) => {
+            if (button === 0)
+                worktreeModel.lock(lockPrompt.path, value);
+        }
+    }
+
+    Alert {
+        id: removeWorktreeQuestion
+
+        property string path
+
+        window: page.Window.window
+        style: Alert.Warning
+        text: qsTr("Remove the worktree “%1”?").arg(removeWorktreeQuestion.path.split("/").pop())
+        informativeText: qsTr("Its folder is deleted; its branch stays.")
+        buttons: [qsTr("Remove"), qsTr("Cancel")]
+        onFinished: button => {
+            if (button === 0)
+                worktreeModel.remove(removeWorktreeQuestion.path, false);
+        }
+    }
+
+    Alert {
+        id: forceRemoveQuestion
+
+        property string path
+
+        window: page.Window.window
+        style: Alert.Warning
+        text: qsTr("“%1” has changes or untracked files.").arg(forceRemoveQuestion.path.split("/").pop())
+        informativeText: qsTr("They are lost with its folder.")
+        buttons: [qsTr("Remove Anyway"), qsTr("Cancel")]
+        onFinished: button => {
+            if (button === 0)
+                worktreeModel.remove(forceRemoveQuestion.path, true);
+        }
+    }
+
     // Set Upstream…: a remote's branch; emptied, none.
     TextPrompt {
         id: upstreamPrompt
@@ -320,28 +396,49 @@ Item {
 
             ScrollBar.vertical: OverlayScrollBar {}
 
-            footer: BranchList {
+            footer: Column {
                 width: list.width
                 topPadding: 6
-                branches: branchModel
-                onNewBranchAsked: from => {
-                    newBranchPrompt.from = from;
-                    newBranchPrompt.value = "";
-                    Qt.callLater(newBranchPrompt.open);
+
+                BranchList {
+                    width: parent.width
+                    branches: branchModel
+                    onNewBranchAsked: from => {
+                        newBranchPrompt.from = from;
+                        newBranchPrompt.value = "";
+                        Qt.callLater(newBranchPrompt.open);
+                    }
+                    onUpstreamAsked: (name, upstream) => {
+                        upstreamPrompt.name = name;
+                        upstreamPrompt.value = upstream !== "" ? upstream : `origin/${name}`;
+                        Qt.callLater(upstreamPrompt.open);
+                    }
+                    onRenameAsked: name => {
+                        renamePrompt.name = name;
+                        renamePrompt.value = name;
+                        Qt.callLater(renamePrompt.open);
+                    }
+                    onDeleteAsked: name => {
+                        deleteQuestion.name = name;
+                        Qt.callLater(deleteQuestion.open);
+                    }
                 }
-                onUpstreamAsked: (name, upstream) => {
-                    upstreamPrompt.name = name;
-                    upstreamPrompt.value = upstream !== "" ? upstream : `origin/${name}`;
-                    Qt.callLater(upstreamPrompt.open);
-                }
-                onRenameAsked: name => {
-                    renamePrompt.name = name;
-                    renamePrompt.value = name;
-                    Qt.callLater(renamePrompt.open);
-                }
-                onDeleteAsked: name => {
-                    deleteQuestion.name = name;
-                    Qt.callLater(deleteQuestion.open);
+                WorktreeList {
+                    width: parent.width
+                    worktrees: worktreeModel
+                    onNewWorktreeAsked: {
+                        newWorktreePrompt.value = "";
+                        Qt.callLater(newWorktreePrompt.open);
+                    }
+                    onLockAsked: path => {
+                        lockPrompt.path = path;
+                        lockPrompt.value = "";
+                        Qt.callLater(lockPrompt.open);
+                    }
+                    onRemoveAsked: path => {
+                        removeWorktreeQuestion.path = path;
+                        Qt.callLater(removeWorktreeQuestion.open);
+                    }
                 }
             }
 

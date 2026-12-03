@@ -54,6 +54,69 @@ std::optional<BranchRef> refOf(QStringView line)
 
 } // namespace
 
+namespace
+{
+
+// One attribute ("branch refs/heads/main", "locked reason") into `worktree`.
+void readAttribute(QStringView field, WorktreeRef &worktree)
+{
+    const qsizetype space{field.indexOf(u' ')};
+    const QStringView name{space < 0 ? field : field.first(space)};
+    const QStringView value{space < 0 ? QStringView{} : field.sliced(space + 1)};
+    if (name == u"worktree") {
+        worktree.path = value.toString();
+    } else if (name == u"HEAD") {
+        worktree.head = value.toString();
+    } else if (name == u"branch") {
+        worktree.branch =
+            value.startsWith(headsPrefix) ? value.sliced(headsPrefix.size()).toString() : value.toString();
+    } else if (name == u"detached") {
+        worktree.flags |= WorktreeRef::Detached;
+    } else if (name == u"bare") {
+        worktree.flags |= WorktreeRef::Bare;
+    } else if (name == u"locked") {
+        worktree.flags |= WorktreeRef::Locked;
+        worktree.lockReason = value.toString();
+    } else if (name == u"prunable") {
+        worktree.flags |= WorktreeRef::Missing;
+    }
+}
+
+} // namespace
+
+QList<WorktreeRef> worktreesOf(QByteArrayView output)
+{
+    QList<WorktreeRef> worktrees;
+    const QString text{QString::fromUtf8(output)};
+    WorktreeRef worktree;
+    // Attributes end with a NUL; a record with an empty one.
+    for (const QStringView field : QStringView{text}.split(QChar{0})) {
+        if (!field.isEmpty()) {
+            readAttribute(field, worktree);
+            continue;
+        }
+        if (!worktree.path.isEmpty()) {
+            if (worktrees.isEmpty()) {
+                worktree.flags |= WorktreeRef::Main;
+            }
+            if ((worktree.flags & WorktreeRef::Bare) == 0U) {
+                worktrees.append(std::move(worktree));
+            }
+        }
+        worktree = {};
+    }
+    return worktrees;
+}
+
+QString worktreeFolder(const QString &root, const QString &branch)
+{
+    const QString repository{root.endsWith(u'/') ? root.chopped(1) : root};
+    const qsizetype slash{repository.lastIndexOf(u'/')};
+    QString name{branch};
+    name.replace(u'/', u'-');
+    return repository.left(slash + 1) + repository.sliced(slash + 1) + QStringLiteral("-worktrees/") + name;
+}
+
 QString refsFormat()
 {
     return QStringLiteral("%(HEAD)%00%(refname)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(worktreepath)");
