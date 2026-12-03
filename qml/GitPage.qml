@@ -25,6 +25,8 @@ Item {
     // The commit's options (Repository's Amend, SignOff).
     property bool amend: false
     property bool signOff: false
+    // Its window's content, for the sheets' blur.
+    readonly property ApplicationWindow window: page.Window.window as ApplicationWindow
 
     // The message typed and not committed yet (the sheet cancelled, the commit failed).
     property string draft
@@ -163,17 +165,16 @@ Item {
         }
     }
 
-    // New Worktree…: a branch, an existing one or a new one from HEAD; beside the repository, opened once made.
-    TextPrompt {
-        id: newWorktreePrompt
+    // New Worktree…, made when asked, gone when closed.
+    Loader {
+        id: newWorktreeLoader
 
-        window: page.Window.window
-        text: qsTr("New Worktree")
-        informativeText: qsTr("A branch: an existing one, or a new one from HEAD. Its folder goes beside the repository (%1); it opens in a new window.").arg(worktreeModel.newFolders + "<branch>")
-        buttons: [qsTr("Create"), qsTr("Cancel")]
-        onFinished: (button, value) => {
-            if (button === 0 && value.trim() !== "")
-                worktreeModel.add(value, "");
+        active: false
+        sourceComponent: NewWorktreeSheet {
+            worktrees: worktreeModel
+            behind: page.window?.contentItem ?? null
+            onClosed: Qt.callLater(() => newWorktreeLoader.active = false)
+            Component.onCompleted: open()
         }
     }
 
@@ -428,10 +429,7 @@ Item {
                 WorktreeList {
                     width: parent.width
                     worktrees: worktreeModel
-                    onNewWorktreeAsked: {
-                        newWorktreePrompt.value = "";
-                        Qt.callLater(newWorktreePrompt.open);
-                    }
+                    onNewWorktreeAsked: newWorktreeLoader.active = true
                     onLockAsked: path => {
                         lockPrompt.path = path;
                         lockPrompt.value = "";

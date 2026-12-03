@@ -117,6 +117,26 @@ QString worktreeFolder(const QString &root, const QString &branch)
     return repository.left(slash + 1) + repository.sliced(slash + 1) + QStringLiteral("-worktrees/") + name;
 }
 
+QStringList worktreeAddArguments(WorktreeBranch kind, const QString &name, const QString &folder, const QString &start)
+{
+    QStringList arguments{QStringLiteral("worktree"), QStringLiteral("add")};
+    switch (kind) {
+    case WorktreeBranch::New:
+        arguments.append({QStringLiteral("-b"), name, folder});
+        if (!start.isEmpty()) {
+            arguments.append(start);
+        }
+        break;
+    case WorktreeBranch::Local:
+        arguments.append({folder, name});
+        break;
+    case WorktreeBranch::Remote:
+        arguments.append({QStringLiteral("--track"), QStringLiteral("-b"), name.section(u'/', 1), folder, name});
+        break;
+    }
+    return arguments;
+}
+
 QString refsFormat()
 {
     return QStringLiteral("%(HEAD)%00%(refname)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(worktreepath)");

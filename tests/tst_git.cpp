@@ -344,6 +344,19 @@ void TestGit::readsTheWorktrees()
     QVERIFY(worktrees.at(2).missing());
     QCOMPARE(worktrees.at(2).flags & WorktreeRef::Detached, WorktreeRef::Detached);
     QCOMPARE(worktreeFolder(u"/work/app"_s, u"feature/x"_s), u"/work/app-worktrees/feature-x"_s);
+    QCOMPARE(
+        worktreeAddArguments(WorktreeBranch::New, u"x"_s, u"/w/x"_s, {}),
+        (QStringList{u"worktree"_s, u"add"_s, u"-b"_s, u"x"_s, u"/w/x"_s})
+    );
+    QCOMPARE(worktreeAddArguments(WorktreeBranch::New, u"x"_s, u"/w/x"_s, u"v1.0"_s).last(), u"v1.0"_s);
+    QCOMPARE(
+        worktreeAddArguments(WorktreeBranch::Local, u"main"_s, u"/w/m"_s, {}),
+        (QStringList{u"worktree"_s, u"add"_s, u"/w/m"_s, u"main"_s})
+    );
+    QCOMPARE(
+        worktreeAddArguments(WorktreeBranch::Remote, u"origin/feat/a"_s, u"/w/a"_s, {}),
+        (QStringList{u"worktree"_s, u"add"_s, u"--track"_s, u"-b"_s, u"feat/a"_s, u"/w/a"_s, u"origin/feat/a"_s})
+    );
 }
 
 QTEST_GUILESS_MAIN(TestGit)

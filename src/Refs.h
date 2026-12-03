@@ -59,6 +59,17 @@ struct WorktreeRef {
 // beside the repository at `root` ('/' in the branch as '-').
 [[nodiscard]] QString worktreeFolder(const QString &root, const QString &branch);
 
+// `git worktree add`'s arguments for a worktree at `folder`: a new branch
+// `name` from `start` (empty: HEAD), an existing local branch `name`, or a
+// remote's branch `name` ("origin/x") tracked by a new local one ("x").
+enum class WorktreeBranch : quint8 {
+    New,
+    Local,
+    Remote
+};
+[[nodiscard]] QStringList
+worktreeAddArguments(WorktreeBranch kind, const QString &name, const QString &folder, const QString &start);
+
 // The format refsOf() reads (`git for-each-ref --format=…`): fields split by NUL.
 [[nodiscard]] QString refsFormat();
 

@@ -28,6 +28,12 @@ class Worktrees : public QAbstractListModel
     Q_PROPERTY(qint64 missingCount READ missingCount NOTIFY changed)
     // Where new worktrees go ("…/app-worktrees/"), beside the main one.
     Q_PROPERTY(QString newFolders READ newFolders NOTIFY changed)
+    // New Worktree's lists (readBranches()): local branches checked out
+    // nowhere, remotes' branches without a local one, and where a new
+    // branch may start (HEAD, the local and the remotes' branches).
+    Q_PROPERTY(QStringList freeBranches READ freeBranches NOTIFY branchesRead)
+    Q_PROPERTY(QStringList remoteBranches READ remoteBranches NOTIFY branchesRead)
+    Q_PROPERTY(QStringList startPoints READ startPoints NOTIFY branchesRead)
     // On this Mac (Reveal in Finder).
     Q_PROPERTY(bool local READ local NOTIFY rootChanged)
 public:
@@ -56,6 +62,9 @@ public:
     [[nodiscard]] qint64 missingCount() const noexcept;
     [[nodiscard]] bool local() const { return m_root.isLocalFile(); }
     [[nodiscard]] QString newFolders() const { return folderFor({}); }
+    [[nodiscard]] QStringList freeBranches() const { return m_freeBranches; }
+    [[nodiscard]] QStringList remoteBranches() const { return m_remoteBranches; }
+    [[nodiscard]] QStringList startPoints() const { return m_startPoints; }
 
     [[nodiscard]] qint32 rowCount(const QModelIndex &parent = {}) const override;
     [[nodiscard]] QVariant data(const QModelIndex &index, qint32 role) const override;
@@ -65,9 +74,11 @@ public:
     Q_INVOKABLE void open(const QString &path, bool here) const;
     // Where a worktree for `branch` goes by default.
     Q_INVOKABLE [[nodiscard]] QString folderFor(const QString &branch) const;
-    // A worktree at `folder` on `branch`: an existing local branch, else a
-    // new one from HEAD; opened in a new window once made.
-    Q_INVOKABLE void add(const QString &branch, const QString &folder);
+    Q_INVOKABLE void readBranches();
+    // A worktree at `folder` (empty: folderFor()) on a new branch `name`
+    // from `start` (empty: HEAD), or on an existing one (a remote's tracked
+    // by a new local branch); `open`: in a new window once made.
+    Q_INVOKABLE void add(bool newBranch, const QString &name, const QString &folder, const QString &start, bool open);
     // Its windows and documents closed first (Workspace.closeFolder(): a
     // document kept stops it); with changes and not `force`d: dirty(path).
     Q_INVOKABLE void remove(const QString &path, bool force);
@@ -87,6 +98,7 @@ public:
 signals:
     void rootChanged();
     void changed();
+    void branchesRead();
     void failed(const QString &message);
     void dirty(const QString &path);
 
@@ -110,6 +122,9 @@ private:
     QTimer m_refresh;
     QUrl m_root;
     QList<Row> m_rows;
+    QStringList m_freeBranches;
+    QStringList m_remoteBranches;
+    QStringList m_startPoints;
     // The worktree waiting for its windows to close.
     QString m_removing;
     quint32 m_reading{0U};

@@ -219,29 +219,64 @@ QString Worktrees::folderFor(const QString &branch) const
 {
     // Beside the main worktree, whichever the window is on.
     const auto main{std::ranges::find_if(m_rows, [](const Row &row) { return row.worktree.main(); })};
-    return worktreeFolder(main != m_rows.end() ? main->worktree.path : m_root.path(), branch.trimmed());
+    // A remote's branch ("origin/x") makes a local "x".
+    const QString name{
+        m_remoteBranches.contains(branch.trimmed()) ? branch.trimmed().section(u'/', 1) : branch.trimmed()
+    };
+    return worktreeFolder(main != m_rows.end() ? main->worktree.path : m_root.path(), name);
 }
 
-void Worktrees::add(const QString &branch, const QString &folder)
+void Worktrees::readBranches()
 {
-    const QString name{branch.trimmed()};
-    const QString path{folder.trimmed().isEmpty() ? folderFor(name) : folder.trimmed()};
-    // An existing local branch is checked out there; another name makes one from HEAD.
     m_git.run(
         m_root,
-        {QStringLiteral("rev-parse"),
-         QStringLiteral("--verify"),
-         QStringLiteral("--quiet"),
-         QStringLiteral("refs/heads/") + name},
+        {QStringLiteral("for-each-ref"),
+         QStringLiteral("--format=") + refsFormat(),
+         QStringLiteral("refs/heads"),
+         QStringLiteral("refs/remotes")},
         {},
-        [this, name, path](const Git::Result &exists) {
-            run(exists.ok()
-                    ? QStringList{QStringLiteral("worktree"), QStringLiteral("add"), path, name}
-                    : QStringList{QStringLiteral("worktree"), QStringLiteral("add"), QStringLiteral("-b"), name, path},
-                {},
-                path);
+        [this](const Git::Result &result) {
+            const QList<BranchRef> refs{result.ok() ? refsOf(result.output) : QList<BranchRef>{}};
+            QStringList locals;
+            m_freeBranches.clear();
+            m_remoteBranches.clear();
+            for (const BranchRef &ref : refs) {
+                if (!ref.remote()) {
+                    locals.append(ref.name);
+                    if (ref.worktree.isEmpty()) {
+                        m_freeBranches.append(ref.name);
+                    }
+                }
+            }
+            for (const BranchRef &ref : refs) {
+                if (ref.remote() && !ref.name.endsWith(u"/HEAD") && !locals.contains(ref.name.section(u'/', 1))) {
+                    m_remoteBranches.append(ref.name);
+                }
+            }
+            m_startPoints = QStringList{QStringLiteral("HEAD")} + locals;
+            for (const BranchRef &ref : refs) {
+                if (ref.remote() && !ref.name.endsWith(u"/HEAD")) {
+                    m_startPoints.append(ref.name);
+                }
+            }
+            emit branchesRead();
         }
     );
+}
+
+void Worktrees::add(bool newBranch, const QString &name, const QString &folder, const QString &start, bool open)
+{
+    const QString branch{name.trimmed()};
+    if (branch.isEmpty()) {
+        return;
+    }
+    const QString path{folder.trimmed().isEmpty() ? folderFor(branch) : folder.trimmed()};
+    const WorktreeBranch kind{
+        newBranch ? WorktreeBranch::New
+                  : (m_remoteBranches.contains(branch) ? WorktreeBranch::Remote : WorktreeBranch::Local)
+    };
+    const QString from{start.trimmed() == u"HEAD" ? QString{} : start.trimmed()};
+    run(worktreeAddArguments(kind, branch, path, from), {}, open ? path : QString{});
 }
 
 void Worktrees::remove(const QString &path, bool force)
