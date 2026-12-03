@@ -50,14 +50,27 @@ constexpr qint64 mostLength{qint64{8} * 1024 * 1024};
 const QString currentKey{QStringLiteral("current")};
 const QString incomingKey{QStringLiteral("incoming")};
 const QString bothKey{QStringLiteral("both")};
+// Their buttons in the bands' hues.
+const QString currentButton{QStringLiteral("#36b45a")};
+const QString incomingButton{QStringLiteral("#3b82f6")};
 
 [[nodiscard]] QList<sdk::LineAction> actionsOf(const QList<Conflict> &conflicts)
 {
     QList<sdk::LineAction> actions;
     actions.reserve(conflicts.size() * 3);
     for (const Conflict &conflict : conflicts) {
-        actions.append({.key = currentKey, .text = Conflicts::tr("Accept Current Change"), .line = conflict.start});
-        actions.append({.key = incomingKey, .text = Conflicts::tr("Accept Incoming Change"), .line = conflict.start});
+        actions.append(
+            {.key = currentKey,
+             .text = Conflicts::tr("Accept Current Change"),
+             .color = currentButton,
+             .line = conflict.start}
+        );
+        actions.append(
+            {.key = incomingKey,
+             .text = Conflicts::tr("Accept Incoming Change"),
+             .color = incomingButton,
+             .line = conflict.start}
+        );
         actions.append({.key = bothKey, .text = Conflicts::tr("Accept Both Changes"), .line = conflict.start});
     }
     return actions;
