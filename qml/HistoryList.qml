@@ -19,8 +19,7 @@ Column {
     id: section
 
     required property History history
-    // Open on Line History when the page is made for it.
-    property bool collapsed: section.history.scope !== History.Lines
+    property bool collapsed: true
 
     signal branchAsked(string hash)
     signal checkoutAsked(string hash, string shortHash)
@@ -41,6 +40,9 @@ Column {
             section.collapsed = false;
         }
     }
+
+    // Open on Line History when the page is made for it.
+    Component.onCompleted: section.collapsed = section.history.scope !== History.Lines
 
     // Read only while open.
     Binding {
