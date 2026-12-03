@@ -19,6 +19,8 @@ Row {
 
     // The window's, from Kode.
     property url folder
+    // Its window's content, for the sheet's blur.
+    readonly property ApplicationWindow window: item.Window.window as ApplicationWindow
 
     spacing: 4
     visible: branch.repository
@@ -53,6 +55,34 @@ Row {
             status: branch
             onClosed: Qt.callLater(() => menuLoader.active = false)
             onNewBranchAsked: Qt.callLater(newBranchPrompt.open)
+            onNewWorktreeAsked: Qt.callLater(() => worktreeSheetLoader.active = true)
+        }
+    }
+
+    // New Worktree…, made when asked, gone when closed.
+    Loader {
+        id: worktreeSheetLoader
+
+        active: false
+        sourceComponent: Item {
+            // Kept until what it runs ends: the git it started goes with it.
+            Worktrees {
+                id: sheetWorktrees
+
+                root: branch.root
+
+                onFailed: message => branch.failed(message)
+                onFinished: Qt.callLater(() => worktreeSheetLoader.active = false)
+            }
+            NewWorktreeSheet {
+                worktrees: sheetWorktrees
+                behind: item.window?.contentItem ?? null
+                onClosed: {
+                    if (!creating)
+                        Qt.callLater(() => worktreeSheetLoader.active = false);
+                }
+                Component.onCompleted: open()
+            }
         }
     }
 
@@ -89,6 +119,24 @@ Row {
     onBadgeChanged: item.showBadge()
     onFolderChanged: item.showBadge()
     Component.onDestruction: item.Plugin.setBadge("GitPage", item.badgeFolder, "")
+
+    // Not the repository's main worktree: its name first.
+    IconImage {
+        visible: branch.worktreeName !== ""
+        anchors.verticalCenter: parent.verticalCenter
+        name: "square.stack.3d.up"
+        sourceSize.width: 12
+        sourceSize.height: 12
+        color: SystemColors.secondaryLabel
+    }
+    Label {
+        visible: branch.worktreeName !== ""
+        anchors.verticalCenter: parent.verticalCenter
+        rightPadding: 4
+        text: branch.worktreeName
+        color: SystemColors.secondaryLabel
+        font.pixelSize: 11
+    }
 
     IconImage {
         anchors.verticalCenter: parent.verticalCenter

@@ -54,8 +54,9 @@ stages marked as done.
   above them, ignored files dimmed.
 - **The branch** in the status bar: its name (the commit when detached), a
   dot while the work tree has changes, ↑ ahead and ↓ behind its upstream;
-  a click: the local branches (switch to one), New Branch…, Fetch, Pull,
-  Push, Sync.
+  a click: the local branches (switch to one), New Branch…, Worktrees ▸
+  (each one, to open; New Worktree…), Fetch, Pull, Push, Sync. In a
+  worktree that is not the repository's main one, its name first.
 
 Blame runs on the document's text as edited (`git blame --contents -`),
 ignoring whitespace (a setting) and the revisions in

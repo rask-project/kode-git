@@ -389,18 +389,15 @@ void Worktrees::run(const QStringList &arguments, const QString &dirtyPath, cons
     }
     m_git.run(m_root, arguments, {}, [this, dirtyPath, opened](const Git::Result &result) {
         emit Events::shared().headChanged();
-        if (result.ok()) {
-            if (!opened.isEmpty()) {
-                open(opened, false);
-            }
-            return;
-        }
-        const QString message{messageOf(result)};
-        if (!dirtyPath.isEmpty() && message.contains(u"--force")) {
+        const QString message{result.ok() ? QString{} : messageOf(result)};
+        if (result.ok() && !opened.isEmpty()) {
+            open(opened, false);
+        } else if (!dirtyPath.isEmpty() && message.contains(u"--force")) {
             emit dirty(dirtyPath);
-            return;
+        } else if (!result.ok()) {
+            emit failed(message);
         }
-        emit failed(message);
+        emit finished();
     });
 }
 

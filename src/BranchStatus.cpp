@@ -113,6 +113,7 @@ void BranchStatus::setFolder(const QUrl &folder)
     decorate({});
     m_folder = folder;
     setRoot({});
+    m_worktreeName.clear();
     m_branch = {};
     m_changeCount = 0;
     emit folderChanged();
@@ -161,14 +162,22 @@ void BranchStatus::read()
     }
     m_git.run(
         folder,
-        {QStringLiteral("rev-parse"), QStringLiteral("--show-toplevel")},
+        {QStringLiteral("rev-parse"),
+         QStringLiteral("--path-format=absolute"),
+         QStringLiteral("--show-toplevel"),
+         QStringLiteral("--git-dir"),
+         QStringLiteral("--git-common-dir")},
         {},
         [this, folder, status](const Git::Result &root) {
             if (folder != m_folder || !root.ok()) {
                 return;
             }
+            const QStringList lines{QString::fromUtf8(root.output).trimmed().split(u'\n')};
             QUrl found{folder};
-            found.setPath(QString::fromUtf8(root.output).trimmed());
+            found.setPath(lines.value(0));
+            // A linked worktree's own git folder is not the repository's.
+            m_worktreeName =
+                lines.size() == 3 && lines.at(1) != lines.at(2) ? lines.at(0).section(u'/', -1) : QString{};
             setRoot(found);
             status();
         }

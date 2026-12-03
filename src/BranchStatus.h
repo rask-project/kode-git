@@ -33,6 +33,8 @@ class BranchStatus : public QObject
     Q_PROPERTY(qint64 changeCount READ changeCount NOTIFY changed)
     // The repository's root, once known (Branches' for the menu).
     Q_PROPERTY(QUrl root READ root NOTIFY changed)
+    // The worktree's folder name when it is not the repository's main one; empty otherwise.
+    Q_PROPERTY(QString worktreeName READ worktreeName NOTIFY changed)
     // A fetch, pull or push under way ("Pushing…"); empty: none.
     Q_PROPERTY(QString activity READ activity NOTIFY activityChanged)
 public:
@@ -54,6 +56,7 @@ public:
     [[nodiscard]] bool hasChanges() const noexcept { return m_branch.hasChanges(); }
     [[nodiscard]] qint64 changeCount() const noexcept { return m_changeCount; }
     [[nodiscard]] QUrl root() const { return m_root; }
+    [[nodiscard]] QString worktreeName() const { return m_worktreeName; }
     [[nodiscard]] QString activity() const;
 
     Q_INVOKABLE void refresh();
@@ -84,6 +87,7 @@ private:
     QUrl m_folder;
     // The repository's root, once known; its tree decorated.
     QUrl m_root;
+    QString m_worktreeName;
     Branch m_branch;
     qint64 m_changeCount{0};
 };

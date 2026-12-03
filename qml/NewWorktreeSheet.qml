@@ -21,6 +21,8 @@ Sheet {
     readonly property string branch: sheet.newBranch ? nameField.text.trim() : existingBox.currentText
     // The folder follows the branch until it is typed.
     property bool folderTyped: false
+    // Create was pressed: the worktree is being made (`worktrees.finished()` ends it).
+    property bool creating: false
 
     maximumWidth: 480
     onOpened: {
@@ -125,6 +127,7 @@ Sheet {
                 highlighted: true
                 enabled: sheet.branch !== "" && folderField.text.trim() !== ""
                 onClicked: {
+                    sheet.creating = true;
                     sheet.worktrees.add(sheet.newBranch, sheet.branch, folderField.text, startBox.editText, openBox.checked);
                     sheet.close();
                 }

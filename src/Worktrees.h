@@ -101,6 +101,8 @@ signals:
     void branchesRead();
     void failed(const QString &message);
     void dirty(const QString &path);
+    // A command it ran (add, remove, lock…) ended, well or not.
+    void finished();
 
 private:
     struct Row {

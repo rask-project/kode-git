@@ -6,7 +6,8 @@ import QtQuick.Controls
 import KodePlugins.Git
 
 // The status bar's branch menu (docs/GIT.md, "The status bar"): the local
-// branches (the current one checked), New Branch…, Fetch, Pull, Push, Sync.
+// branches (the current one checked), New Branch…, Worktrees ▸ (each one,
+// to open; New Worktree…), Fetch, Pull, Push, Sync.
 // Made when the branch is clicked (shown once the branches are read), gone
 // when it closes; what it starts runs on `status`, which outlives it.
 Item {
@@ -15,6 +16,7 @@ Item {
     required property BranchStatus status
 
     signal newBranchAsked
+    signal newWorktreeAsked
     signal closed
 
     Branches {
@@ -22,11 +24,21 @@ Item {
 
         root: branchMenu.status.root
 
-        onReadyChanged: {
-            // Once its items are in: a native menu shown is not changed.
-            if (branches.ready)
-                Qt.callLater(menu.popup);
-        }
+        onReadyChanged: branchMenu.popupWhenRead()
+    }
+
+    Worktrees {
+        id: worktrees
+
+        root: branchMenu.status.root
+
+        onChanged: branchMenu.popupWhenRead()
+    }
+
+    // Once its items are in: a native menu shown is not changed.
+    function popupWhenRead() {
+        if (branches.ready && worktrees.count > 0 && !menu.visible)
+            Qt.callLater(menu.popup);
     }
 
     Menu {
@@ -58,6 +70,40 @@ Item {
         MenuItem {
             text: qsTr("New Branch…")
             onTriggered: branchMenu.newBranchAsked()
+        }
+        Menu {
+            id: worktreeMenu
+
+            title: qsTr("Worktrees")
+
+            Instantiator {
+                model: worktrees
+
+                delegate: MenuItem {
+                    required property string path
+                    required property string name
+                    required property string branch
+                    required property bool current
+                    required property bool missing
+
+                    text: `${name} — ${branch}`
+                    checkable: true
+                    checked: current
+                    enabled: !missing
+                    onTriggered: {
+                        if (!current)
+                            worktrees.open(path, false);
+                    }
+                }
+
+                onObjectAdded: (index, object) => worktreeMenu.insertItem(index, object)
+                onObjectRemoved: (index, object) => worktreeMenu.removeItem(object)
+            }
+            MenuSeparator {}
+            MenuItem {
+                text: qsTr("New Worktree…")
+                onTriggered: branchMenu.newWorktreeAsked()
+            }
         }
         MenuSeparator {}
         MenuItem {
