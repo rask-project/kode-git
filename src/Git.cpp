@@ -65,4 +65,18 @@ void Git::finished(const sdk::Process *process)
     run.done(result);
 }
 
+bool stoppedOnConflicts(const Git::Result &result)
+{
+    const auto says{[&result](const char *text) {
+        return result.output.contains(text) || result.error.contains(QLatin1String{text});
+    }};
+    return !result.ok() && (says("CONFLICT") || says("could not apply") || says("Merge conflict"));
+}
+
+QString messageOf(const Git::Result &result)
+{
+    const QString error{result.error.trimmed()};
+    return error.isEmpty() ? QString::fromUtf8(result.output).trimmed() : error;
+}
+
 } // namespace kode::plugins::git

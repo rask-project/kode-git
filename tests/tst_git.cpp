@@ -8,6 +8,7 @@
 #include "Stash.h"
 #include "Status.h"
 
+#include <QDateTime>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -132,6 +133,11 @@ void TestGit::writesLabels()
     QCOMPARE(annotation(ann, u"ANN@example.com"_s, now), u"You, 3 days ago • Start the parser"_s);
     const Commit uncommitted{.hash = QString{40, u'0'}, .author = {}, .email = {}, .summary = {}};
     QCOMPARE(annotation(uncommitted, {}, now), u"You • Uncommitted changes"_s);
+    QCOMPARE(
+        annotation(ann, {}, now, u"${summary} (${author}, ${date})"_s, false),
+        u"Start the parser (Ann Smith, "_s + QDateTime::fromSecsSinceEpoch(ann.time).toString(u"yyyy-MM-dd"_s) + u")"_s
+    );
+    QVERIFY(!annotation(ann, {}, now, u"${ago}"_s, true).contains(u"ago"_s));
 
     const QString column{columnText(ann, {}, 6)};
     QVERIFY(column.endsWith(u" Ann S…"_s));

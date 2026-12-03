@@ -1,6 +1,7 @@
 #include "BranchStatus.h"
 
 #include "Events.h"
+#include "Options.h"
 #include "Remotes.h"
 
 #include <Kode/Sdk/Files.h>
@@ -18,6 +19,12 @@ BranchStatus::BranchStatus(QObject *parent) : QObject{parent}
     m_refresh.setSingleShot(true);
     m_refresh.setInterval(settle);
     connect(&m_refresh, &QTimer::timeout, this, &BranchStatus::read);
+    connect(&m_fetchTimer, &QTimer::timeout, this, &BranchStatus::fetch);
+    connect(&Options::shared(), &Options::changed, this, [this] {
+        scheduleFetch();
+        refresh();
+    });
+    scheduleFetch();
     if (sdk::Workspace const *const workspace{sdk::Workspace::shared()}) {
         connect(workspace, &sdk::Workspace::documentSaved, this, &BranchStatus::refresh);
         connect(workspace, &sdk::Workspace::activeDocumentChanged, this, &BranchStatus::refresh);
@@ -50,6 +57,19 @@ BranchStatus::~BranchStatus()
 QString BranchStatus::activity() const
 {
     return Remotes::shared().activity(m_root);
+}
+
+void BranchStatus::scheduleFetch()
+{
+    constexpr qint32 minute{60 * 1000};
+    const qint32 minutes{Options::shared().fetchMinutes()};
+    if (minutes <= 0) {
+        m_fetchTimer.stop();
+        return;
+    }
+    if (m_fetchTimer.interval() != minutes * minute || !m_fetchTimer.isActive()) {
+        m_fetchTimer.start(minutes * minute);
+    }
 }
 
 void BranchStatus::fetch()
@@ -196,7 +216,12 @@ void BranchStatus::decorate(const QList<FileState> &files)
     std::ranges::stable_sort(ordered, {}, [](const FileState &file) {
         return file.kind == FileState::Kind::Conflicted ? 0 : (file.kind == FileState::Kind::Modified ? 1 : 2);
     });
+    const Options &options{Options::shared()};
     for (const FileState &file : ordered) {
+        const bool ignored{file.kind == FileState::Kind::Ignored};
+        if (!options.treeStatus() || (ignored && !options.dimIgnored())) {
+            continue;
+        }
         const Look look{lookOf(file.kind)};
         QString path{file.path};
         if (path.endsWith(u'/')) {
@@ -206,7 +231,7 @@ void BranchStatus::decorate(const QList<FileState> &files)
             .path = path,
             .letter = look.letter,
             .color = look.color,
-            .flags = file.kind == FileState::Kind::Ignored ? sdk::FileDecoration::Dimmed : 0U,
+            .flags = ignored ? sdk::FileDecoration::Dimmed : 0U,
         });
     }
     sdk::Files::decorate(m_root, decorations);

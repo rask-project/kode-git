@@ -1,5 +1,7 @@
 #include "Blamer.h"
 
+#include "Options.h"
+
 #include "Events.h"
 
 #include <Kode/Sdk/DocumentRef.h>
@@ -32,6 +34,11 @@ constexpr qsizetype hashLength{40};
 
 Blamer::Blamer(QObject *parent) : QObject{parent}
 {
+    connect(&Options::shared(), &Options::changed, this, [this] {
+        for (const Entry &entry : m_entries) {
+            show(entry);
+        }
+    });
     sdk::Workspace const *const workspace{sdk::Workspace::shared()};
     if (workspace == nullptr) {
         return;
@@ -287,7 +294,14 @@ void Blamer::show(const Entry &entry) const
     std::ranges::transform(commits, std::back_inserter(labels), [&](const Commit &commit) {
         return sdk::LineLabel{
             .key = commit.hash,
-            .annotation = lineBlame() ? annotation(commit, repository.email, now) : QString{},
+            .annotation = lineBlame() ? annotation(
+                                            commit,
+                                            repository.email,
+                                            now,
+                                            Options::shared().blameFormat(),
+                                            Options::shared().absoluteDates()
+                                        )
+                                      : QString{},
             .column = columnText(commit, repository.email, nameLength),
             .color = commit.uncommitted() ? QString{} : ageColor(commit.time, oldest, newest),
         };

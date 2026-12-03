@@ -37,7 +37,7 @@ namespace
     return arguments;
 }
 
-[[nodiscard]] QString messageOf(const Git::Result &result)
+[[nodiscard]] QString fullMessageOf(const Git::Result &result)
 {
     const QString output{QString::fromUtf8(result.output).trimmed()};
     if (result.error.isEmpty()) {
@@ -357,7 +357,7 @@ void Repository::commit(const QString &message, quint32 options)
     );
     run(arguments, message.toUtf8(), [this](const Git::Result &result) {
         if (!result.ok()) {
-            emit failed(messageOf(result));
+            emit failed(fullMessageOf(result));
             return;
         }
         emit committed();
@@ -389,7 +389,7 @@ void Repository::runOnPaths(QStringList arguments, const QStringList &paths)
     }
     run(literally(std::move(arguments)), pathList(paths), [this](const Git::Result &result) {
         if (!result.ok()) {
-            emit failed(messageOf(result));
+            emit failed(fullMessageOf(result));
         }
     });
 }

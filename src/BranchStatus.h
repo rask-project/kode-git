@@ -80,10 +80,13 @@ private:
     void read();
     void decorate(const QList<FileState> &files);
     void runSwitch(const QStringList &arguments);
+    // Options' fetchMinutes: the window's repository fetched that often.
+    void scheduleFetch();
 
     Git m_git;
     // Several reasons at once read it once.
     QTimer m_refresh;
+    QTimer m_fetchTimer;
     QUrl m_folder;
     // The repository's root, once known; its tree decorated.
     QUrl m_root;

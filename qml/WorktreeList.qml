@@ -27,6 +27,7 @@ Column {
     signal lockAsked(string path)
     signal removeAsked(string path)
     signal moveAsked(string path)
+    signal baseAsked(string path, string branch, string base)
 
     SectionTitle {
         width: section.width
@@ -79,6 +80,7 @@ Column {
             required property bool missing
             required property bool hasUpstream
             required property bool busy
+            required property string base
 
             width: section.width
             height: 24
@@ -101,6 +103,8 @@ Column {
                 acceptedButtons: Qt.RightButton
                 onTapped: {
                     menuTarget.path = row.path;
+                    menuTarget.branch = row.branch;
+                    menuTarget.base = row.base;
                     menuTarget.current = row.current;
                     menuTarget.main = row.main;
                     menuTarget.locked = row.locked;
@@ -175,6 +179,8 @@ Column {
         id: menuTarget
 
         property string path
+        property string branch
+        property string base
         property bool current
         property bool main
         property bool locked
@@ -238,6 +244,23 @@ Column {
                     text: qsTr("Move…")
                     enabled: !menuTarget.main && !menuTarget.locked && !menuTarget.missing
                     onTriggered: section.moveAsked(menuTarget.path)
+                }
+                MenuSeparator {}
+                // Its base: brought in, or its work merged into it.
+                MenuItem {
+                    text: menuTarget.base !== "" ? qsTr("Update from “%1”").arg(menuTarget.base) : qsTr("Update from Base")
+                    enabled: !menuTarget.missing && menuTarget.base !== ""
+                    onTriggered: section.worktrees.updateFromBase(menuTarget.path)
+                }
+                MenuItem {
+                    text: menuTarget.base !== "" ? qsTr("Merge into “%1”").arg(menuTarget.base) : qsTr("Merge into Base")
+                    enabled: !menuTarget.missing && menuTarget.base !== ""
+                    onTriggered: section.worktrees.mergeIntoBase(menuTarget.path)
+                }
+                MenuItem {
+                    text: qsTr("Set Base…")
+                    enabled: !menuTarget.missing && !menuTarget.main && menuTarget.branch !== ""
+                    onTriggered: section.baseAsked(menuTarget.path, menuTarget.branch, menuTarget.base)
                 }
                 MenuSeparator {}
                 MenuItem {

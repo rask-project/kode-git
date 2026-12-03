@@ -14,10 +14,26 @@ PluginService {
 
     readonly property Blamer blamer: blames
 
+    function on(key: string): bool {
+        const value = service.Plugin.setting(key);
+        return value === true || value === "true";
+    }
+
     function load() {
-        changed.enabled = service.Plugin.setting("gutterChanges");
-        blames.lineBlame = service.Plugin.setting("lineBlame");
-        blames.ignoreWhitespace = service.Plugin.setting("ignoreWhitespace");
+        changed.enabled = service.on("gutterChanges");
+        blames.lineBlame = service.on("lineBlame");
+        blames.ignoreWhitespace = service.on("ignoreWhitespace");
+        Options.blameFormat = service.Plugin.setting("blameFormat") || "${author}, ${ago} • ${summary}";
+        Options.absoluteDates = service.Plugin.setting("blameDates") === "absolute";
+        Options.treeStatus = service.on("treeStatus");
+        Options.dimIgnored = service.on("dimIgnored");
+        Options.fetchMinutes = Number(service.Plugin.setting("fetchMinutes")) || 0;
+        Options.confirmDiscard = service.on("confirmDiscard");
+        Options.pullRebase = service.Plugin.setting("pull") === "rebase";
+        Options.updateByRebase = service.Plugin.setting("updateFromBase") === "rebase";
+        Options.worktreesFolder = service.Plugin.setting("worktreesFolder") ?? "";
+        Options.conflictActions = service.on("conflictActions");
+        Options.mergeEditorFirst = service.on("mergeEditorFirst");
     }
 
     Component.onCompleted: service.load()

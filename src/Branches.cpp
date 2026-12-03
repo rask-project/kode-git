@@ -2,7 +2,10 @@
 
 #include "Events.h"
 
+#include <Kode/Sdk/Workspace.h>
+
 #include <QGuiApplication>
+#include <QVariantMap>
 
 #include <algorithm>
 #include <ranges>
@@ -12,12 +15,6 @@ namespace kode::plugins::git
 
 namespace
 {
-
-[[nodiscard]] QString messageOf(const Git::Result &result)
-{
-    const QString error{result.error.trimmed()};
-    return error.isEmpty() ? QString::fromUtf8(result.output).trimmed() : error;
-}
 
 } // namespace
 
@@ -174,6 +171,13 @@ void Branches::read()
                 m_ready = 1U;
                 endResetModel();
                 emit changed();
+                // HEAD moved: the comparison against it read again, closed once it is the branch compared.
+                if (!m_compared.isEmpty()) {
+                    const auto checkedOut{std::ranges::find_if(m_branches, &BranchRef::current)};
+                    compareWithCurrent(
+                        checkedOut != m_branches.end() && checkedOut->name == m_compared ? QString{} : m_compared
+                    );
+                }
             }
             if (again) {
                 read();
@@ -182,15 +186,17 @@ void Branches::read()
     );
 }
 
-void Branches::run(const QStringList &arguments, const QString &unmerged)
+void Branches::run(const QStringList &arguments, const QString &unmerged, const QString &switching)
 {
     if (m_root.isEmpty()) {
         return;
     }
-    m_git.run(m_root, arguments, {}, [this, unmerged](const Git::Result &result) {
+    m_git.run(m_root, arguments, {}, [this, unmerged, switching](const Git::Result &result) {
         // Every view of the repository reads it again.
         emit Events::shared().headChanged();
-        if (result.ok()) {
+        emit Events::shared().indexChanged();
+        // Conflicts are resolved in place (the operation's bar).
+        if (result.ok() || stoppedOnConflicts(result)) {
             return;
         }
         const QString message{messageOf(result)};
@@ -198,11 +204,15 @@ void Branches::run(const QStringList &arguments, const QString &unmerged)
             emit notMerged(unmerged);
             return;
         }
+        if (!switching.isEmpty() && message.contains(u"would be overwritten")) {
+            emit changesInTheWay(switching);
+            return;
+        }
         emit failed(message);
     });
 }
 
-void Branches::switchTo(const QString &name)
+QStringList Branches::switchArguments(const QString &name) const
 {
     const auto found{std::ranges::find(m_branches, name, &BranchRef::name)};
     const bool remote{found != m_branches.end() && found->remote()};
@@ -211,8 +221,155 @@ void Branches::switchTo(const QString &name)
         return !branch.remote() && branch.name == local;
     })};
     // A remote's branch without a local one: made to track it.
-    run(remote && !exists ? QStringList{QStringLiteral("switch"), QStringLiteral("--track"), name}
-                          : QStringList{QStringLiteral("switch"), local});
+    return remote && !exists ? QStringList{QStringLiteral("switch"), QStringLiteral("--track"), name}
+                             : QStringList{QStringLiteral("switch"), local};
+}
+
+void Branches::switchTo(const QString &name)
+{
+    run(switchArguments(name), {}, name);
+}
+
+void Branches::switchWithStash(const QString &name)
+{
+    if (m_root.isEmpty()) {
+        return;
+    }
+    const QStringList switching{switchArguments(name)};
+    const QStringList stash{
+        QStringLiteral("stash"),
+        QStringLiteral("push"),
+        QStringLiteral("--include-untracked"),
+        QStringLiteral("--message"),
+        tr("Switching to %1").arg(name),
+    };
+    m_git.run(m_root, stash, {}, [this, switching](const Git::Result &stashed) {
+        if (!stashed.ok()) {
+            emit failed(messageOf(stashed));
+            return;
+        }
+        m_git.run(m_root, switching, {}, [this](const Git::Result &switched) {
+            // Switched or not, the changes come back (to the branch left, when the switch failed).
+            const QString refused{switched.ok() ? QString{} : messageOf(switched)};
+            m_git.run(
+                m_root,
+                {QStringLiteral("stash"), QStringLiteral("pop")},
+                {},
+                [this, refused](const Git::Result &popped) {
+                    emit Events::shared().headChanged();
+                    emit Events::shared().indexChanged();
+                    if (!refused.isEmpty()) {
+                        emit failed(refused);
+                    } else if (stoppedOnConflicts(popped)) {
+                        emit failed(tr("The changes brought along conflict with this branch: resolve the conflicts "
+                                       "in Merge Changes. They are kept in the stash too."));
+                    } else if (!popped.ok()) {
+                        emit failed(messageOf(popped));
+                    }
+                }
+            );
+        });
+    });
+}
+
+void Branches::merge(const QString &name)
+{
+    run({QStringLiteral("merge"), QStringLiteral("--no-edit"), name});
+}
+
+void Branches::rebaseOnto(const QString &name)
+{
+    run({QStringLiteral("rebase"), name});
+}
+
+QVariantList Branches::comparedFiles() const
+{
+    QVariantList files;
+    files.reserve(m_comparedFiles.size());
+    for (const ChangedFile &file : m_comparedFiles) {
+        files.append(QVariantMap{
+            {QStringLiteral("path"), file.path},
+            {QStringLiteral("oldPath"), file.oldPath},
+            {QStringLiteral("status"), QString{file.status}}
+        });
+    }
+    return files;
+}
+
+void Branches::compareWithCurrent(const QString &name)
+{
+    m_compared = name;
+    m_comparedFiles.clear();
+    m_comparing = name.isEmpty() ? 0U : 1U;
+    emit comparisonChanged();
+    if (name.isEmpty() || m_root.isEmpty()) {
+        return;
+    }
+    m_git.run(
+        m_root,
+        {QStringLiteral("diff"),
+         QStringLiteral("--name-status"),
+         QStringLiteral("-z"),
+         QStringLiteral("-M"),
+         QStringLiteral("HEAD"),
+         name,
+         QStringLiteral("--")},
+        {},
+        [this, name](const Git::Result &result) {
+            if (name != m_compared) {
+                return;
+            }
+            m_comparing = 0U;
+            m_comparedFiles = result.ok() ? changedFilesOf(result.output) : QList<ChangedFile>{};
+            emit comparisonChanged();
+            if (!result.ok()) {
+                emit failed(messageOf(result));
+            }
+        }
+    );
+}
+
+void Branches::compareFile(const QString &path, const QString &oldPath, const QString &status)
+{
+    if (m_compared.isEmpty()) {
+        return;
+    }
+    const auto checkedOut{std::ranges::find_if(m_branches, &BranchRef::current)};
+    const QString current{checkedOut != m_branches.end() ? checkedOut->name : QStringLiteral("HEAD")};
+    const QStringList titles{current, m_compared};
+    // HEAD's side: where it was before a rename; none for a file the other branch added.
+    const QString before{
+        status == QLatin1String{"A"} ? QString{} : QStringLiteral("HEAD:") + (oldPath.isEmpty() ? path : oldPath)
+    };
+    const QString after{status == QLatin1String{"D"} ? QString{} : m_compared + u':' + path};
+    const QUrl file{urlOf(path)};
+    const auto show{[this](const QString &object, Git::Done done) {
+        if (object.isEmpty()) {
+            done({.output = {}, .error = {}, .exitCode = 1});
+            return;
+        }
+        m_git.run(m_root, {QStringLiteral("show"), object}, {}, std::move(done));
+    }};
+    show(before, [show, after, file, titles](const Git::Result &beforeText) {
+        const QString beforeBlob{beforeText.ok() ? QString::fromUtf8(beforeText.output) : QString{}};
+        show(after, [beforeBlob, file, titles](const Git::Result &afterText) {
+            if (sdk::Workspace *const workspace{sdk::Workspace::shared()}) {
+                workspace->compare(
+                    file,
+                    beforeBlob,
+                    afterText.ok() ? QString::fromUtf8(afterText.output) : QString{},
+                    titles
+                );
+            }
+        });
+    });
+}
+
+QUrl Branches::urlOf(const QString &path) const
+{
+    QUrl url{m_root};
+    url.setPath(m_root.path() + u'/' + path);
+    return url;
 }
 
 void Branches::create(const QString &name, const QString &from)

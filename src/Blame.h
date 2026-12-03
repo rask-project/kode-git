@@ -42,7 +42,14 @@ struct Blame {
 
 // What follows the caret's line: "Ann Smith, 3 days ago • Fix the parser";
 // "You" for the user's own (by `email`), and the lines not committed yet.
-[[nodiscard]] QString annotation(const Commit &commit, const QString &email, qint64 now);
+// `format`'s ${author}, ${ago} (a date with `absolute`), ${date}, ${summary}, ${hash} (short).
+[[nodiscard]] QString annotation(
+    const Commit &commit,
+    const QString &email,
+    qint64 now,
+    const QString &format = QStringLiteral("${author}, ${ago} • ${summary}"),
+    bool absolute = false
+);
 
 // The gutter column's: "2024-01-02 Ann Smith", the name cut to `nameLength`.
 [[nodiscard]] QString columnText(const Commit &commit, const QString &email, qsizetype nameLength);

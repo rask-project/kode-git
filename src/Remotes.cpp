@@ -1,5 +1,7 @@
 #include "Remotes.h"
 
+#include "Options.h"
+
 #include "Events.h"
 
 #include <QCoreApplication>
@@ -12,7 +14,7 @@ namespace kode::plugins::git
 namespace
 {
 
-[[nodiscard]] QString messageOf(const Git::Result &result)
+[[nodiscard]] QString fullMessageOf(const Git::Result &result)
 {
     const QString output{QString::fromUtf8(result.output).trimmed()};
     if (result.error.isEmpty()) {
@@ -28,6 +30,20 @@ Remotes::Remotes(QObject *parent) : QObject{parent}
     m_notification.setBusy(true);
     m_notification.setActive(false);
 }
+
+namespace
+{
+
+// Fast-forward only, else rebasing (the plugin's setting).
+QStringList pullArguments()
+{
+    return {
+        QStringLiteral("pull"),
+        Options::shared().pullRebase() ? QStringLiteral("--rebase") : QStringLiteral("--ff-only")
+    };
+}
+
+} // namespace
 
 Remotes &Remotes::shared()
 {
@@ -46,7 +62,7 @@ void Remotes::run(const QObject *requester, const QUrl &root, const Branch &bran
         start(requester, root, {QStringLiteral("fetch"), QStringLiteral("--prune")}, tr("Fetching…"));
         return;
     case Action::Pull:
-        start(requester, root, {QStringLiteral("pull"), QStringLiteral("--ff-only")}, tr("Pulling…"));
+        start(requester, root, pullArguments(), tr("Pulling…"));
         return;
     case Action::Push:
         push(requester, root, branch);
@@ -57,7 +73,7 @@ void Remotes::run(const QObject *requester, const QUrl &root, const Branch &bran
             return;
         }
         m_pushAfter.insert(root, branch);
-        start(requester, root, {QStringLiteral("pull"), QStringLiteral("--ff-only")}, tr("Syncing…"));
+        start(requester, root, pullArguments(), tr("Syncing…"));
         return;
     }
 }
@@ -98,7 +114,7 @@ void Remotes::start(const QObject *requester, const QUrl &root, const QStringLis
         if (!result.ok()) {
             m_pushAfter.remove(root);
             finish(root);
-            emit failed(requester, messageOf(result));
+            emit failed(requester, fullMessageOf(result));
             return;
         }
         if (m_pushAfter.contains(root)) {

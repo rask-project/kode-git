@@ -13,7 +13,9 @@ import KodePlugins.Git
 // The Git page's Branches section (docs/GIT.md, "The Git page"): the local
 // branches, the current one first and checked, each against its upstream;
 // then the remotes' (shown by their title). A click switches to one; a
-// right click: Switch, New Branch From…, Rename…, Delete….
+// right click: Switch, Merge into Current, Rebase Current onto, Compare
+// with Current (the files that differ, under the title, each a click to its
+// diff), New Branch From…, Set Upstream…, Rename…, Delete….
 Column {
     id: section
 
@@ -26,6 +28,7 @@ Column {
     signal renameAsked(string name)
     signal upstreamAsked(string name, string upstream)
     signal deleteAsked(string name)
+    signal rebaseAsked(string name)
 
     SectionTitle {
         width: section.width
@@ -45,6 +48,67 @@ Column {
             icon.height: 16
             toolTip: qsTr("New Branch…")
             onClicked: section.newBranchAsked("")
+        }
+    }
+
+    // Compare with Current: the branch compared, its files.
+    Loader {
+        active: !section.collapsed && section.branches.compared !== ""
+        visible: active
+        width: section.width
+
+        sourceComponent: Column {
+            width: section.width
+            bottomPadding: 4
+
+            Item {
+                width: section.width
+                height: 24
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 20
+                    anchors.rightMargin: 8
+                    spacing: 5
+
+                    IconImage {
+                        name: "arrow.left.arrow.right"
+                        sourceSize: Qt.size(11, 11)
+                        color: SystemColors.secondaryLabel
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: section.branches.comparing ? qsTr("Comparing with “%1”…").arg(section.branches.compared) : (section.branches.comparedFiles.length === 0 ? qsTr("Same files as “%1”").arg(section.branches.compared) : qsTr("%1 files differ from “%2”").arg(section.branches.comparedFiles.length).arg(section.branches.compared))
+                        elide: Text.ElideMiddle
+                        font.pixelSize: 11
+                        font.weight: Font.DemiBold
+                        color: SystemColors.secondaryLabel
+                    }
+                    BarButton {
+                        implicitWidth: 20
+                        implicitHeight: 20
+                        icon.name: "xmark"
+                        icon.width: 10
+                        icon.height: 10
+                        toolTip: qsTr("Close the Comparison")
+                        onClicked: section.branches.compareWithCurrent("")
+                    }
+                }
+            }
+
+            Repeater {
+                model: section.branches.comparedFiles
+
+                delegate: ChangedFileRow {
+                    required property var modelData
+
+                    width: section.width
+                    path: modelData.path
+                    oldPath: modelData.oldPath
+                    status: modelData.status
+                    onClicked: section.branches.compareFile(modelData.path, modelData.oldPath, modelData.status)
+                }
+            }
         }
     }
 
@@ -153,6 +217,23 @@ Column {
             enabled: !branchMenu.current
             onTriggered: section.branches.switchTo(branchMenu.name)
         }
+        MenuSeparator {}
+        MenuItem {
+            text: qsTr("Merge “%1” into Current").arg(branchMenu.name)
+            enabled: !branchMenu.current
+            onTriggered: section.branches.merge(branchMenu.name)
+        }
+        MenuItem {
+            text: qsTr("Rebase Current onto “%1”…").arg(branchMenu.name)
+            enabled: !branchMenu.current
+            onTriggered: section.rebaseAsked(branchMenu.name)
+        }
+        MenuItem {
+            text: qsTr("Compare with Current")
+            enabled: !branchMenu.current
+            onTriggered: section.branches.compareWithCurrent(branchMenu.name)
+        }
+        MenuSeparator {}
         MenuItem {
             text: qsTr("New Branch From “%1”…").arg(branchMenu.name)
             onTriggered: section.newBranchAsked(branchMenu.name)

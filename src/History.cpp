@@ -23,12 +23,6 @@ namespace
 
 constexpr qint32 pageSize{50};
 
-[[nodiscard]] QString messageOf(const Git::Result &result)
-{
-    const QString error{result.error.trimmed()};
-    return error.isEmpty() ? QString::fromUtf8(result.output).trimmed() : error;
-}
-
 [[nodiscard]] QString blobOf(const Git::Result &result)
 {
     return result.ok() ? QString::fromUtf8(result.output) : QString{};
@@ -412,7 +406,8 @@ void History::checkout(const QString &hash)
 void History::run(const QStringList &arguments)
 {
     m_git.run(m_root, arguments, {}, [this](const Git::Result &result) {
-        if (!result.ok()) {
+        // Conflicts are resolved in place (the operation's bar).
+        if (!result.ok() && !stoppedOnConflicts(result)) {
             emit failed(messageOf(result));
         }
         emit Events::shared().headChanged();

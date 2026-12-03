@@ -11,17 +11,6 @@
 namespace kode::plugins::git
 {
 
-namespace
-{
-
-[[nodiscard]] QString messageOf(const Git::Result &result)
-{
-    const QString error{result.error.trimmed()};
-    return error.isEmpty() ? QString::fromUtf8(result.output).trimmed() : error;
-}
-
-} // namespace
-
 RepositoryState::RepositoryState(QObject *parent) : QObject{parent}
 {
     m_refresh.setSingleShot(true);
@@ -206,7 +195,8 @@ void RepositoryState::run(OperationStep step)
     m_git.run(m_root, arguments, {}, [this](const Git::Result &result) {
         m_busy = 0U;
         emit busyChanged();
-        if (!result.ok()) {
+        // A rebase's next commit stopping on conflicts: the bar shows it.
+        if (!result.ok() && !stoppedOnConflicts(result)) {
             emit failed(messageOf(result));
         }
         // Files, the index and HEAD moved: everything read again.

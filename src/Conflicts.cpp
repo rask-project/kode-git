@@ -1,5 +1,7 @@
 #include "Conflicts.h"
 
+#include "Options.h"
+
 #include <Kode/Sdk/DocumentRef.h>
 #include <Kode/Sdk/Types.h>
 #include <Kode/Sdk/ViewRef.h>
@@ -86,6 +88,7 @@ const QString incomingButton{QStringLiteral("#3b82f6")};
 
 Conflicts::Conflicts(QObject *parent) : QObject{parent}
 {
+    connect(&Options::shared(), &Options::changed, this, &Conflicts::scan);
     constexpr qint32 settle{150};
     m_scanTimer.setSingleShot(true);
     m_scanTimer.setInterval(settle);
@@ -132,7 +135,7 @@ void Conflicts::scan()
     }
     m_conflicts = std::move(conflicts);
     document->setBands(bandsOf(m_conflicts));
-    document->setActions(actionsOf(m_conflicts));
+    document->setActions(Options::shared().conflictActions() ? actionsOf(m_conflicts) : QList<sdk::LineAction>{});
     connect(document, &sdk::DocumentRef::actionTriggered, this, &Conflicts::triggered, Qt::UniqueConnection);
     emit countChanged();
 }

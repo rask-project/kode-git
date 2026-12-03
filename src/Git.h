@@ -60,4 +60,10 @@ private:
     std::vector<Run> m_runs;
 };
 
+// A merge, rebase, cherry-pick, revert or stash pop that stopped on
+// conflicts: not a failure to tell, the conflicts are resolved in place.
+[[nodiscard]] bool stoppedOnConflicts(const Git::Result &result);
+// What git said: its error, else its output.
+[[nodiscard]] QString messageOf(const Git::Result &result);
+
 } // namespace kode::plugins::git

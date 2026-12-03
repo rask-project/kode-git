@@ -52,6 +52,8 @@ public:
         HasUpstreamRole,
         // Fetching, pulling or pushing (Remotes).
         BusyRole,
+        // The branch it comes from (`branch.<name>.kodeBase`, else the main worktree's); none for the main one.
+        BaseRole,
     };
 
     explicit Worktrees(QObject *parent = nullptr);
@@ -102,6 +104,12 @@ public:
     Q_INVOKABLE void unlock(const QString &path);
     Q_INVOKABLE void prune();
     Q_INVOKABLE void repair();
+    // Its base merged (or rebased onto: Options' updateByRebase) into its branch; conflicts there: conflictsIn(path).
+    Q_INVOKABLE void updateFromBase(const QString &path);
+    // Its branch merged into its base, where the base is checked out.
+    Q_INVOKABLE void mergeIntoBase(const QString &path);
+    // `base` kept as its branch's base (git's config: the terminal and other worktrees see it).
+    Q_INVOKABLE void setBase(const QString &path, const QString &base);
     Q_INVOKABLE void reveal(const QString &path) const;
     Q_INVOKABLE void copyPath(const QString &path) const;
 
@@ -114,6 +122,8 @@ signals:
     // A command it ran (add, remove, lock…) ended, well or not.
     void finished();
     void syncedAll(const QString &summary);
+    // A merge or rebase stopped on conflicts in the worktree at `path`: resolved there.
+    void conflictsIn(const QString &path);
 
 private:
     struct Row {
@@ -122,6 +132,7 @@ private:
     };
 
     void read();
+    void readBases();
     void removeNow(const QString &path, bool force);
     void runRemote(const QString &path, Remotes::Action action);
     void activityChanged(const QUrl &root);
@@ -131,11 +142,17 @@ private:
     // Failures told; `dirtyPath`: a refused remove's (dirty()); `opened`: a folder opened once done.
     void run(const QStringList &arguments, const QString &dirtyPath = {}, const QString &opened = {});
     [[nodiscard]] QUrl urlOf(const QString &path) const;
+    [[nodiscard]] QString baseOf(const Row &row) const;
+    [[nodiscard]] const Row *rowAt(const QString &path) const;
+    // `arguments` run in the worktree at `path`; conflicts: conflictsIn(path).
+    void runIn(const QString &path, const QStringList &arguments);
 
     Git m_git;
     QTimer m_refresh;
     QUrl m_root;
     QList<Row> m_rows;
+    // Each branch's base, from git's config.
+    QHash<QString, QString> m_bases;
     QStringList m_freeBranches;
     QStringList m_remoteBranches;
     QStringList m_startPoints;

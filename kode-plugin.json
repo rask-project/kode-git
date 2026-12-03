@@ -38,9 +38,23 @@
       { "component": "BranchItem" }
     ],
     "settings": [
-      { "key": "gutterChanges", "title": "Changed lines in the gutter", "type": "bool", "default": true },
       { "key": "lineBlame", "title": "Who changed the caret's line, after it", "type": "bool", "default": true },
-      { "key": "ignoreWhitespace", "title": "Blame ignores whitespace changes", "type": "bool", "default": true }
+      { "key": "blameFormat", "title": "Its text (${author}, ${ago}, ${date}, ${summary}, ${hash})", "type": "string", "default": "${author}, ${ago} • ${summary}" },
+      { "key": "blameDates", "title": "Dates", "type": "choice", "default": "relative",
+        "options": [{ "value": "relative", "title": "Relative (3 days ago)" }, { "value": "absolute", "title": "Absolute (2026-12-03)" }] },
+      { "key": "ignoreWhitespace", "title": "Blame ignores whitespace changes", "type": "bool", "default": true },
+      { "key": "gutterChanges", "title": "Changed lines in the gutter", "type": "bool", "default": true },
+      { "key": "treeStatus", "title": "Files' status in the tree", "type": "bool", "default": true },
+      { "key": "dimIgnored", "title": "Ignored files dimmed in the tree", "type": "bool", "default": true },
+      { "key": "fetchMinutes", "title": "Fetch every N minutes (0: never)", "type": "int", "default": 0, "min": 0, "max": 240 },
+      { "key": "confirmDiscard", "title": "Confirm before discarding changes", "type": "bool", "default": true },
+      { "key": "pull", "title": "Pull", "type": "choice", "default": "ff-only",
+        "options": [{ "value": "ff-only", "title": "Fast-forward only" }, { "value": "rebase", "title": "Rebase" }] },
+      { "key": "updateFromBase", "title": "A worktree's Update from Base", "type": "choice", "default": "merge",
+        "options": [{ "value": "merge", "title": "Merge" }, { "value": "rebase", "title": "Rebase" }] },
+      { "key": "worktreesFolder", "title": "New worktrees' folder (empty: beside the repository)", "type": "folder", "default": "" },
+      { "key": "conflictActions", "title": "Accept buttons above each conflict", "type": "bool", "default": true },
+      { "key": "mergeEditorFirst", "title": "Open conflicted files in the merge editor", "type": "bool", "default": false }
     ]
   }
 }

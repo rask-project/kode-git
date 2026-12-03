@@ -161,14 +161,21 @@ QString relativeTime(qint64 then, qint64 now)
         .arg(count == 1 ? QString{} : QStringLiteral("s"));
 }
 
-QString annotation(const Commit &commit, const QString &email, qint64 now)
+QString annotation(const Commit &commit, const QString &email, qint64 now, const QString &format, bool absolute)
 {
     if (commit.uncommitted()) {
         return QStringLiteral("You • Uncommitted changes");
     }
     const bool yours{!email.isEmpty() && commit.email.compare(email, Qt::CaseInsensitive) == 0};
-    return QStringLiteral("%1, %2 • %3")
-        .arg(yours ? QStringLiteral("You") : commit.author, relativeTime(commit.time, now), commit.summary);
+    const QString date{QDateTime::fromSecsSinceEpoch(commit.time).toString(QStringLiteral("yyyy-MM-dd"))};
+    constexpr qsizetype shortHash{7};
+    QString text{format};
+    text.replace(QStringLiteral("${author}"), yours ? QStringLiteral("You") : commit.author)
+        .replace(QStringLiteral("${ago}"), absolute ? date : relativeTime(commit.time, now))
+        .replace(QStringLiteral("${date}"), date)
+        .replace(QStringLiteral("${hash}"), commit.hash.first(std::min(commit.hash.size(), shortHash)))
+        .replace(QStringLiteral("${summary}"), commit.summary);
+    return text;
 }
 
 QString columnText(const Commit &commit, const QString &email, qsizetype nameLength)

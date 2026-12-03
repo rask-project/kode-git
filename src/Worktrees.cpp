@@ -1,16 +1,19 @@
 #include "Worktrees.h"
 
 #include "Events.h"
+#include "Options.h"
 
 #include <Kode/Sdk/DocumentRef.h>
 #include <Kode/Sdk/Files.h>
 #include <Kode/Sdk/Workspace.h>
 
 #include <QClipboard>
+#include <QDir>
 #include <QGuiApplication>
 #include <QProcess>
 
 #include <algorithm>
+#include <ranges>
 #include <utility>
 
 namespace kode::plugins::git
@@ -18,12 +21,6 @@ namespace kode::plugins::git
 
 namespace
 {
-
-[[nodiscard]] QString messageOf(const Git::Result &result)
-{
-    const QString error{result.error.trimmed()};
-    return error.isEmpty() ? QString::fromUtf8(result.output).trimmed() : error;
-}
 
 [[nodiscard]] QString withoutSlash(QString path)
 {
@@ -122,6 +119,8 @@ QVariant Worktrees::data(const QModelIndex &index, qint32 role) const
         return row.status.hasUpstream();
     case BusyRole:
         return !Remotes::shared().activity(urlOf(worktree.path)).isEmpty();
+    case BaseRole:
+        return baseOf(row);
     default:
         return {};
     }
@@ -143,6 +142,7 @@ QHash<qint32, QByteArray> Worktrees::roleNames() const
         {MissingRole, "missing"},
         {HasUpstreamRole, "hasUpstream"},
         {BusyRole, "busy"},
+        {BaseRole, "base"},
     };
 }
 
@@ -177,6 +177,7 @@ void Worktrees::read()
                 for (qint32 row{0}; row < m_rows.size(); ++row) {
                     readStatus(row);
                 }
+                readBases();
                 // Switch Branch's list.
                 readBranches();
             }
@@ -185,6 +186,109 @@ void Worktrees::read()
             }
         }
     );
+}
+
+void Worktrees::readBases()
+{
+    const quint32 generation{m_generation};
+    m_git.run(
+        m_root,
+        {QStringLiteral("config"),
+         QStringLiteral("-z"),
+         QStringLiteral("--get-regexp"),
+         QStringLiteral("^branch\\..*\\.kodebase$")},
+        {},
+        [this, generation](const Git::Result &result) {
+            if (generation != m_generation) {
+                return;
+            }
+            // Each "branch.<name>.kodebase\n<base>", NUL-separated (none: exit code 1).
+            m_bases.clear();
+            for (const QByteArrayView entry : QByteArrayView{result.output} | std::views::split('\0')) {
+                const QString text{QString::fromUtf8(entry)};
+                const qsizetype newline{text.indexOf(u'\n')};
+                const QString key{text.first(std::max<qsizetype>(newline, 0))};
+                if (newline < 0 || !key.startsWith(u"branch.") || !key.endsWith(u".kodebase")) {
+                    continue;
+                }
+                m_bases.insert(key.sliced(7, key.size() - 7 - 9), text.sliced(newline + 1));
+            }
+            if (!m_rows.isEmpty()) {
+                emit dataChanged(index(0), index(static_cast<qint32>(m_rows.size()) - 1), {BaseRole});
+            }
+        }
+    );
+}
+
+QString Worktrees::baseOf(const Row &row) const
+{
+    if (row.worktree.main() || row.worktree.branch.isEmpty() || m_rows.isEmpty()) {
+        return {};
+    }
+    const QString main{m_rows.constFirst().worktree.branch};
+    return m_bases.value(row.worktree.branch, main == row.worktree.branch ? QString{} : main);
+}
+
+const Worktrees::Row *Worktrees::rowAt(const QString &path) const
+{
+    const auto found{std::ranges::find_if(m_rows, [&path](const Row &row) { return row.worktree.path == path; })};
+    return found != m_rows.end() && !found->worktree.missing() ? &*found : nullptr;
+}
+
+void Worktrees::runIn(const QString &path, const QStringList &arguments)
+{
+    m_git.run(urlOf(path), arguments, {}, [this, path](const Git::Result &result) {
+        emit Events::shared().headChanged();
+        emit Events::shared().indexChanged();
+        if (stoppedOnConflicts(result)) {
+            emit conflictsIn(path);
+        } else if (!result.ok()) {
+            emit failed(messageOf(result));
+        }
+        emit finished();
+    });
+}
+
+void Worktrees::updateFromBase(const QString &path)
+{
+    const Row *const row{rowAt(path)};
+    const QString base{row != nullptr ? baseOf(*row) : QString{}};
+    if (base.isEmpty()) {
+        return;
+    }
+    runIn(
+        path,
+        Options::shared().updateByRebase() ? QStringList{QStringLiteral("rebase"), base}
+                                           : QStringList{QStringLiteral("merge"), QStringLiteral("--no-edit"), base}
+    );
+}
+
+void Worktrees::mergeIntoBase(const QString &path)
+{
+    const Row *const row{rowAt(path)};
+    const QString base{row != nullptr ? baseOf(*row) : QString{}};
+    if (base.isEmpty()) {
+        return;
+    }
+    const auto target{std::ranges::find_if(m_rows, [&base](const Row &each) {
+        return each.worktree.branch == base && !each.worktree.missing();
+    })};
+    if (target == m_rows.end()) {
+        emit failed(tr("“%1” is not checked out in any worktree: check it out somewhere to merge into it.").arg(base));
+        return;
+    }
+    runIn(target->worktree.path, {QStringLiteral("merge"), QStringLiteral("--no-edit"), row->worktree.branch});
+}
+
+void Worktrees::setBase(const QString &path, const QString &base)
+{
+    const Row *const row{rowAt(path)};
+    if (row == nullptr || row->worktree.branch.isEmpty()) {
+        return;
+    }
+    const QString key{QStringLiteral("branch.%1.kodeBase").arg(row->worktree.branch)};
+    run(base.trimmed().isEmpty() ? QStringList{QStringLiteral("config"), QStringLiteral("--unset"), key}
+                                 : QStringList{QStringLiteral("config"), key, base.trimmed()});
 }
 
 void Worktrees::readStatus(qint32 row)
@@ -233,7 +337,15 @@ QString Worktrees::folderFor(const QString &branch) const
     const QString name{
         m_remoteBranches.contains(branch.trimmed()) ? branch.trimmed().section(u'/', 1) : branch.trimmed()
     };
-    return worktreeFolder(main != m_rows.end() ? main->worktree.path : m_root.path(), name);
+    // Options' folder: <folder>/<repository>/<branch>.
+    const QString repository{main != m_rows.end() ? main->worktree.path : m_root.path()};
+    const QString chosen{Options::shared().worktreesFolder().trimmed()};
+    if (!chosen.isEmpty() && m_root.isLocalFile()) {
+        QString branchFolder{name};
+        branchFolder.replace(u'/', u'-');
+        return QDir::cleanPath(chosen + u'/' + repository.section(u'/', -1) + u'/' + branchFolder);
+    }
+    return worktreeFolder(repository, name);
 }
 
 void Worktrees::readBranches()
@@ -286,7 +398,39 @@ void Worktrees::add(bool newBranch, const QString &name, const QString &folder, 
                   : (m_remoteBranches.contains(branch) ? WorktreeBranch::Remote : WorktreeBranch::Local)
     };
     const QString from{start.trimmed() == u"HEAD" ? QString{} : start.trimmed()};
-    run(worktreeAddArguments(kind, branch, path, from), {}, open ? path : QString{});
+    if (kind != WorktreeBranch::New) {
+        run(worktreeAddArguments(kind, branch, path, from), {}, open ? path : QString{});
+        return;
+    }
+    // Its base: where it starts, else the window's branch.
+    const auto here{std::ranges::find_if(m_rows, [this](const Row &row) { return urlOf(row.worktree.path) == m_root; })
+    };
+    const QString base{!from.isEmpty() ? from : (here != m_rows.end() ? here->worktree.branch : QString{})};
+    m_git.run(
+        m_root,
+        worktreeAddArguments(kind, branch, path, from),
+        {},
+        [this, branch, base, path, open](const Git::Result &result) {
+            emit Events::shared().headChanged();
+            if (!result.ok()) {
+                emit failed(messageOf(result));
+                emit finished();
+                return;
+            }
+            if (!base.isEmpty()) {
+                m_git.run(
+                    m_root,
+                    {QStringLiteral("config"), QStringLiteral("branch.%1.kodeBase").arg(branch), base},
+                    {},
+                    [](const Git::Result &) {}
+                );
+            }
+            if (open) {
+                this->open(path, false);
+            }
+            emit finished();
+        }
+    );
 }
 
 void Worktrees::remove(const QString &path, bool force)

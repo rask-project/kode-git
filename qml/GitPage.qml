@@ -54,6 +54,10 @@ Item {
     }
 
     function askDiscard(paths: list<string>) {
+        if (!Options.confirmDiscard) {
+            repository.discard(paths);
+            return;
+        }
         discardQuestion.paths = paths;
         discardQuestion.text = paths.length === 1 ? qsTr("Discard the changes in “%1”?").arg(paths[0].split("/").pop()) : qsTr("Discard the changes in %1 files?").arg(paths.length);
         discardQuestion.open();
@@ -128,10 +132,47 @@ Item {
             failure.informativeText = text;
             failure.open();
         }
+        onChangesInTheWay: name => {
+            stashSwitchQuestion.name = name;
+            Qt.callLater(stashSwitchQuestion.open);
+        }
         onNotMerged: name => {
             forceDeleteQuestion.name = name;
             forceDeleteQuestion.text = qsTr("“%1” is not fully merged.").arg(name);
             Qt.callLater(forceDeleteQuestion.open);
+        }
+    }
+
+    // A switch git refused for local changes: brought along through a stash.
+    Alert {
+        id: stashSwitchQuestion
+
+        property string name
+
+        window: page.Window.window
+        style: Alert.Warning
+        text: qsTr("Your changes are in the way of “%1”.").arg(stashSwitchQuestion.name)
+        informativeText: qsTr("Stash them, switch, and bring them back on that branch?")
+        buttons: [qsTr("Stash and Switch"), qsTr("Cancel")]
+        onFinished: button => {
+            if (button === 0)
+                branchModel.switchWithStash(stashSwitchQuestion.name);
+        }
+    }
+
+    Alert {
+        id: rebaseQuestion
+
+        property string name
+
+        window: page.Window.window
+        style: Alert.Warning
+        text: qsTr("Rebase “%1” onto “%2”?").arg(repository.branch).arg(rebaseQuestion.name)
+        informativeText: qsTr("Its commits are replayed on top of “%1” and get new hashes: a branch already pushed then needs a forced push.").arg(rebaseQuestion.name)
+        buttons: [qsTr("Rebase"), qsTr("Cancel")]
+        onFinished: button => {
+            if (button === 0)
+                branchModel.rebaseOnto(rebaseQuestion.name);
         }
     }
 
@@ -233,6 +274,43 @@ Item {
         onDirty: path => {
             forceRemoveQuestion.path = path;
             Qt.callLater(forceRemoveQuestion.open);
+        }
+        onConflictsIn: path => {
+            conflictsQuestion.path = path;
+            Qt.callLater(conflictsQuestion.open);
+        }
+    }
+
+    // A worktree's update or merge stopped on conflicts: resolved in its window.
+    Alert {
+        id: conflictsQuestion
+
+        property string path
+
+        window: page.Window.window
+        style: Alert.Warning
+        text: qsTr("Conflicts in “%1”.").arg(conflictsQuestion.path.split("/").pop())
+        informativeText: qsTr("Resolve them in its window, then Continue (or Abort) on its Git page.")
+        buttons: [qsTr("Open"), qsTr("Later")]
+        onFinished: button => {
+            if (button === 0)
+                worktreeModel.open(conflictsQuestion.path, false);
+        }
+    }
+
+    TextPrompt {
+        id: basePrompt
+
+        property string path
+        property string branch
+
+        window: page.Window.window
+        text: qsTr("The Base of “%1”").arg(basePrompt.branch)
+        informativeText: qsTr("The branch it comes from: Update from Base brings it in, Merge into Base takes the work back. Empty: the main worktree's branch.")
+        buttons: [qsTr("Set"), qsTr("Cancel")]
+        onFinished: (button, value) => {
+            if (button === 0)
+                worktreeModel.setBase(basePrompt.path, value);
         }
     }
 
@@ -554,6 +632,10 @@ Item {
                         deleteQuestion.name = name;
                         Qt.callLater(deleteQuestion.open);
                     }
+                    onRebaseAsked: name => {
+                        rebaseQuestion.name = name;
+                        Qt.callLater(rebaseQuestion.open);
+                    }
                 }
                 WorktreeList {
                     width: parent.width
@@ -572,6 +654,12 @@ Item {
                     onRemoveAsked: path => {
                         removeWorktreeQuestion.path = path;
                         Qt.callLater(removeWorktreeQuestion.open);
+                    }
+                    onBaseAsked: (path, branch, base) => {
+                        basePrompt.path = path;
+                        basePrompt.branch = branch;
+                        basePrompt.value = base;
+                        Qt.callLater(basePrompt.open);
                     }
                 }
                 StashList {

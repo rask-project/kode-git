@@ -13,17 +13,6 @@
 namespace kode::plugins::git
 {
 
-namespace
-{
-
-[[nodiscard]] QString messageOf(const Git::Result &result)
-{
-    const QString error{result.error.trimmed()};
-    return error.isEmpty() ? QString::fromUtf8(result.output).trimmed() : error;
-}
-
-} // namespace
-
 Stashes::Stashes(QObject *parent) : QAbstractListModel{parent}
 {
     m_refresh.setSingleShot(true);
@@ -182,7 +171,10 @@ void Stashes::run(const QStringList &arguments)
     m_git.run(m_root, arguments, {}, [this](const Git::Result &result) {
         m_busy = 0U;
         emit busyChanged();
-        if (!result.ok()) {
+        if (stoppedOnConflicts(result)) {
+            emit failed(tr("The stash conflicts with the files as they are: resolve the conflicts in Merge Changes. "
+                           "The stash is kept."));
+        } else if (!result.ok()) {
             emit failed(messageOf(result));
         }
         // A drop moves only refs/stash, which no one watches.

@@ -24,15 +24,6 @@ Column {
     signal branchAsked(string hash)
     signal checkoutAsked(string hash, string shortHash)
 
-    readonly property var statusColors: ({
-            "A": "#3aa856",
-            "M": "#d8a032",
-            "D": "#e0504a",
-            "R": "#3a8ad8",
-            "C": "#3a8ad8",
-            "T": "#d8a032"
-        })
-
     Connections {
         target: section.history
 
@@ -268,67 +259,14 @@ Column {
                     Repeater {
                         model: section.history.files
 
-                        delegate: Item {
-                            id: file
-
+                        delegate: ChangedFileRow {
                             required property var modelData
-                            readonly property string path: file.modelData.path
-                            readonly property string name: file.path.split("/").pop()
-                            readonly property string folder: file.path.substring(0, file.path.length - file.name.length - 1)
 
                             width: section.width
-                            height: 22
-
-                            HoverHandler {
-                                id: fileHover
-                            }
-
-                            HelpTag {
-                                text: file.modelData.oldPath !== "" ? `${file.modelData.oldPath} → ${file.path}` : file.path
-                            }
-
-                            TapHandler {
-                                onTapped: section.history.compareFile(file.path, file.modelData.oldPath, file.modelData.status)
-                            }
-
-                            Rectangle {
-                                anchors.fill: parent
-                                anchors.leftMargin: 6
-                                anchors.rightMargin: 6
-                                radius: 5
-                                color: fileHover.hovered ? Qt.alpha(SystemColors.label, 0.08) : "transparent"
-                            }
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 27
-                                anchors.rightMargin: 12
-                                spacing: 4
-
-                                Label {
-                                    Layout.preferredWidth: implicitWidth
-                                    Layout.minimumWidth: Math.min(implicitWidth, 48)
-                                    text: file.name
-                                    elide: Text.ElideMiddle
-                                    font.pixelSize: 12
-                                    color: SystemColors.label
-                                }
-                                Label {
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
-                                    Layout.preferredWidth: 0
-                                    text: file.folder
-                                    elide: Text.ElideLeft
-                                    font.pixelSize: 11
-                                    color: SystemColors.tertiaryLabel
-                                }
-                                Label {
-                                    text: file.modelData.status
-                                    font.pixelSize: 11
-                                    font.weight: Font.DemiBold
-                                    color: section.statusColors[file.modelData.status] ?? SystemColors.secondaryLabel
-                                }
-                            }
+                            path: modelData.path
+                            oldPath: modelData.oldPath
+                            status: modelData.status
+                            onClicked: section.history.compareFile(modelData.path, modelData.oldPath, modelData.status)
                         }
                     }
                 }
