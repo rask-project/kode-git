@@ -31,7 +31,7 @@ stages marked as done.
   the index; not staged: the index against the work tree; ⌥F5 between
   changes), Open File beside it; an untracked or conflicted file opens as
   it is.
-  Fetch, Pull (fast-forward only), Push (Publish Branch without an
+  Fetch, Pull (fast-forward only, or rebasing: a setting), Push (Publish Branch without an
   upstream) and Sync (pull, then push) in its menu, shown in the status
   bar while they run; what is to pull and push under the Commit button,
   with ↓ and ↑. A remote's username, password or passphrase is asked by
@@ -39,14 +39,21 @@ stages marked as done.
   Then the branches: the current one first, each against its upstream
   (↑ ↓), the remotes' under their title; a click switches to one, + makes
   a new one, a right click: Switch, New Branch From…, Set Upstream…, Rename…,
-  Delete…. Then the worktrees: each one's folder and branch, changes and
+  Delete…, Merge into Current, Rebase Current onto… (asked), Compare with
+  Current (the files that differ, listed above the branches, each one's
+  diff a click away). A switch with changes in the way offers Stash and
+  Switch (stashed, new files included, and brought back on the branch).
+  Then the worktrees: each one's folder and branch, changes and
   ↑ ↓, the main one and the window's marked; a click opens one in its own
   window, + makes one (a sheet: a new branch from HEAD, a branch or a
   commit, or an existing one, a remote's tracked by a new local branch; its
   folder, beside the repository in `<repository>-worktrees/` until typed;
   opened in a new window or not), a right click: Open in This Window,
   Compare Document with This Worktree (the window's document against the
-  same file there), Switch Branch ▸, Move… (its windows follow), Sync,
+  same file there), Switch Branch ▸, Move… (its windows follow), Update
+  from its base (merged, or rebased onto: a setting), Merge into its base
+  (where the base is checked out), Set Base… (kept in git's config,
+  `branch.<name>.kodeBase`; set when a worktree makes its branch), Sync,
   Pull, Push (Publish Branch without an upstream), Reveal in
   Finder, Copy Path, Lock…, Remove… (its windows closed first, unsaved
   documents asked about); Sync All (each worktree with an upstream and no
@@ -67,10 +74,26 @@ stages marked as done.
   Skip, Abort.
 - **Conflicts in place**: each block git left in the active document
   tinted (current green, incoming blue, markers and a diff3 base grey),
-  Accept Current / Incoming / Both Changes as links on its first line;
+  Accept Current / Incoming / Both Changes and Merge Editor as links on
+  its first line;
   Edit > Accept Current / Incoming / Both Changes on the block at the
   caret (one undo step), Navigate > Next / Previous Conflict (round the
-  end). Staging the file (the Git page's Merge Changes) marks it resolved.
+  end). Staging the file (the Git page's Merge Changes) marks it resolved;
+  a file one side deleted is kept (+) or deleted (the trash).
+- **The merge editor** (Kode's: a conflicted file's Resolve in Merge Editor,
+  from its row in Merge Changes, its blocks' links or the Edit menu): incoming
+  and current side by side, each conflict's Accept above it in either (both:
+  current first, Incoming First to swap), the result under them, editable,
+  each conflict tinted by its state; Accept All, Next/Previous Conflict;
+  Complete Merge (asked while conflicts are left) writes the result and
+  stages it. A setting opens conflicted files there at once.
+- **Settings** (Settings > Plugins > Git): line blame and its text
+  (`${author}`, `${ago}`, `${date}`, `${summary}`, `${hash}`), dates relative
+  or absolute, whitespace ignored; gutter marks; the tree's letters and
+  ignored files dimmed; fetching every N minutes (never by default);
+  confirming before discarding; pull and Update from base by merge or
+  rebase; new worktrees' folder; the conflicts' links; the merge editor
+  first.
 - **Stashes** (a section of the Git page): each by message, branch and
   age; a click shows its changes (a patch, read-only); a right click:
   Apply, Pop, Drop… (asked); + stashes the changes with a message, new
@@ -140,15 +163,20 @@ publishes the zip and its SHA-256 on a GitHub Release.
   (`DocumentRef.setMarks()`); Revert (one undo step) and Stage (`git apply
   --cached`, with the index's lines around it as context: an index changed
   meanwhile refuses it).
+- `src/Options`: the settings, set by `qml/Service.qml`, read by the rest.
+- `src/MergeEditor`: a conflicted file's text to Kode's merge editor
+  (`Workspace.merge()`), the result written back (the open document, else
+  the file) and staged.
 - `src/Remotes`: fetch, pull, push and sync, one at a time per
   repository, for the page and the status bar alike (Kode's notification
   while one runs).
 - `src/Branches`: the Git page's branches (`git for-each-ref`, parsed by
-  `src/Refs`) and their actions: switch, create, rename, delete.
+  `src/Refs`) and their actions: switch (stashing around it on request),
+  create, rename, delete, merge, rebase; Compare with Current.
 - `src/Worktrees`: the Git page's worktrees (`git worktree list
   --porcelain -z`, parsed by `src/Refs`), each one's `git status`, and
   their actions: open (`Workspace.openFolder()`), add, remove, lock,
-  prune, repair.
+  prune, repair; each branch's base, Update from Base, Merge into Base.
 - `src/BranchStatus`: a folder's branch and its files' states (`git status
   --porcelain=v2 --branch -z --ignored`), the tree's through
   `Files::decorate()`.

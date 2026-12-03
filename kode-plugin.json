@@ -11,7 +11,7 @@
   "service": "Service",
   "activation": {
     "folderContains": [".git"],
-    "commands": ["git.toggleFileBlame", "git.toggleLineBlame", "git.stageFile", "git.lineHistory", "git.compareWithHead", "git.compareWithIndex", "git.compareWith", "git.acceptCurrent", "git.acceptIncoming", "git.acceptBoth", "git.nextConflict", "git.previousConflict"]
+    "commands": ["git.toggleFileBlame", "git.toggleLineBlame", "git.stageFile", "git.lineHistory", "git.compareWithHead", "git.compareWithIndex", "git.compareWith", "git.acceptCurrent", "git.acceptIncoming", "git.acceptBoth", "git.nextConflict", "git.previousConflict", "git.resolveInMergeEditor"]
   },
   "contributes": {
     "commands": [
@@ -25,6 +25,7 @@
       { "id": "git.acceptCurrent", "title": "Accept Current Change", "icon": "arrow.up.square", "menu": "Edit" },
       { "id": "git.acceptIncoming", "title": "Accept Incoming Change", "icon": "arrow.down.square", "menu": "Edit" },
       { "id": "git.acceptBoth", "title": "Accept Both Changes", "icon": "arrow.up.arrow.down.square", "menu": "Edit" },
+      { "id": "git.resolveInMergeEditor", "title": "Resolve in Merge Editor", "icon": "arrow.triangle.merge", "menu": "Edit" },
       { "id": "git.nextConflict", "title": "Next Conflict", "icon": "chevron.down", "menu": "Navigate" },
       { "id": "git.previousConflict", "title": "Previous Conflict", "icon": "chevron.up", "menu": "Navigate" }
     ],

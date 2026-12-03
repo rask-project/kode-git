@@ -40,6 +40,7 @@ kode_add_plugin(kodeplugin_git
         src/Stashes.h src/Stashes.cpp
         src/OutputLog.h src/OutputLog.cpp
         src/Options.h src/Options.cpp
+        src/MergeEditor.h src/MergeEditor.cpp
 )
 target_link_libraries(kodeplugin_git PRIVATE git_core)
 

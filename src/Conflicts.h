@@ -41,7 +41,8 @@ signals:
 
 private:
     void follow(sdk::DocumentRef *document);
-    void scan();
+    // `force`: decorated anyway (a document followed again may carry the links and bands it had).
+    void scan(bool force = false);
     void accept(ConflictSide side);
     void go(bool forward);
     // A link on a block's first line clicked.

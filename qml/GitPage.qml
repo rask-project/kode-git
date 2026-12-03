@@ -281,6 +281,15 @@ Item {
         }
     }
 
+    Connections {
+        target: MergeEditor
+
+        function onFailed(text: string) {
+            failure.informativeText = text;
+            failure.open();
+        }
+    }
+
     // A worktree's update or merge stopped on conflicts: resolved in its window.
     Alert {
         id: conflictsQuestion
@@ -702,6 +711,7 @@ Item {
                 required property int group
                 required property bool isGroup
                 required property bool collapsed
+                required property bool deletion
                 required property int index
 
                 readonly property bool staged: row.group === 1
@@ -753,7 +763,12 @@ Item {
 
                 TapHandler {
                     enabled: !row.isGroup
-                    onTapped: repository.compare(row.path, row.group)
+                    onTapped: {
+                        if (row.group === 0 && !row.deletion && Options.mergeEditorFirst)
+                            MergeEditor.resolve(repository.urlOf(row.path));
+                        else
+                            repository.compare(row.path, row.group);
+                    }
                 }
 
                 Rectangle {
@@ -794,6 +809,26 @@ Item {
 
                     // A row's actions while the pointer is on it.
                     BarButton {
+                        visible: hover.hovered && row.deletion
+                        implicitWidth: 22
+                        implicitHeight: 22
+                        icon.name: "trash"
+                        icon.width: 15
+                        icon.height: 15
+                        toolTip: qsTr("Delete File")
+                        onClicked: repository.remove([row.path])
+                    }
+                    BarButton {
+                        visible: hover.hovered && row.group === 0 && !row.deletion
+                        implicitWidth: 22
+                        implicitHeight: 22
+                        icon.name: "arrow.triangle.merge"
+                        icon.width: 16
+                        icon.height: 16
+                        toolTip: qsTr("Resolve in Merge Editor")
+                        onClicked: MergeEditor.resolve(repository.urlOf(row.path))
+                    }
+                    BarButton {
                         visible: hover.hovered && (row.group === 1 || row.group === 2)
                         implicitWidth: 22
                         implicitHeight: 22
@@ -820,7 +855,7 @@ Item {
                         icon.name: row.staged ? "minus" : "plus"
                         icon.width: 16
                         icon.height: 16
-                        toolTip: row.staged ? qsTr("Unstage Changes") : (row.group === 0 ? qsTr("Mark as Resolved") : qsTr("Stage Changes"))
+                        toolTip: row.staged ? qsTr("Unstage Changes") : (row.deletion ? qsTr("Keep File") : row.group === 0 ? qsTr("Mark as Resolved") : qsTr("Stage Changes"))
                         onClicked: {
                             if (row.staged)
                                 repository.unstage([row.path]);

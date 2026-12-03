@@ -51,6 +51,7 @@ public:
         GroupRole,
         IsGroupRole,
         CollapsedRole,
+        DeletionRole,
     };
     // commit()'s options.
     static constexpr quint32 Amend{1U};
@@ -84,11 +85,15 @@ public:
     // The files of a group (Group's order).
     Q_INVOKABLE [[nodiscard]] QStringList pathsIn(qint32 group) const;
     Q_INVOKABLE void open(const QString &path) const;
+    // A file of the repository by its path in it.
+    Q_INVOKABLE [[nodiscard]] QUrl urlOf(const QString &path) const;
     // A file's change in Kode's DiffView: a staged one HEAD against the index,
     // another the index against the work tree; untracked or conflicted, the file.
     Q_INVOKABLE void compare(const QString &path, qint32 group);
     Q_INVOKABLE void stage(const QStringList &paths);
     Q_INVOKABLE void unstage(const QStringList &paths);
+    // Deleted and staged so: a conflict where one side deleted them, resolved by deleting.
+    Q_INVOKABLE void remove(const QStringList &paths);
     // The work tree's changes lost (from the index); untracked files to the Trash.
     Q_INVOKABLE void discard(const QStringList &paths);
     Q_INVOKABLE void commit(const QString &message, quint32 options);
@@ -119,7 +124,6 @@ private:
     void runOnPaths(QStringList arguments, const QStringList &paths);
     void run(const QStringList &arguments, const QByteArray &input, std::function<void(const Git::Result &)> done);
     void finish(const Git::Result &result);
-    [[nodiscard]] QUrl urlOf(const QString &path) const;
 
     Git m_git;
     QTimer m_refresh;

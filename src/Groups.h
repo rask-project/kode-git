@@ -32,6 +32,8 @@ struct Row {
     Group group{Group::Changes};
     bool isGroup{false};
     bool collapsed{false};
+    // A conflict where one side deleted the file: kept (add) or deleted (rm), no markers to resolve.
+    bool deletion{false};
 };
 
 // The rows of `files`, empty groups left out, a collapsed group's files too

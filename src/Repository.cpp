@@ -119,6 +119,8 @@ QVariant Repository::data(const QModelIndex &index, qint32 role) const
         return row.isGroup;
     case CollapsedRole:
         return row.collapsed;
+    case DeletionRole:
+        return row.deletion;
     default:
         return {};
     }
@@ -136,6 +138,7 @@ QHash<qint32, QByteArray> Repository::roleNames() const
         {GroupRole, "group"},
         {IsGroupRole, "isGroup"},
         {CollapsedRole, "collapsed"},
+        {DeletionRole, "deletion"},
     };
 }
 
@@ -297,6 +300,11 @@ void Repository::stage(const QStringList &paths)
 {
     // `add` stages a deleted file's removal too.
     runOnPaths({QStringLiteral("add")}, paths);
+}
+
+void Repository::remove(const QStringList &paths)
+{
+    runOnPaths({QStringLiteral("rm"), QStringLiteral("-q")}, paths);
 }
 
 void Repository::unstage(const QStringList &paths)

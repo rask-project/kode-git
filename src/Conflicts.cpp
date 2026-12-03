@@ -1,5 +1,6 @@
 #include "Conflicts.h"
 
+#include "MergeEditor.h"
 #include "Options.h"
 
 #include <Kode/Sdk/DocumentRef.h>
@@ -52,6 +53,7 @@ constexpr qint64 mostLength{qint64{8} * 1024 * 1024};
 const QString currentKey{QStringLiteral("current")};
 const QString incomingKey{QStringLiteral("incoming")};
 const QString bothKey{QStringLiteral("both")};
+const QString mergeKey{QStringLiteral("merge")};
 // Their buttons in the bands' hues.
 const QString currentButton{QStringLiteral("#36b45a")};
 const QString incomingButton{QStringLiteral("#3b82f6")};
@@ -59,7 +61,7 @@ const QString incomingButton{QStringLiteral("#3b82f6")};
 [[nodiscard]] QList<sdk::LineAction> actionsOf(const QList<Conflict> &conflicts)
 {
     QList<sdk::LineAction> actions;
-    actions.reserve(conflicts.size() * 3);
+    actions.reserve(conflicts.size() * 4);
     for (const Conflict &conflict : conflicts) {
         actions.append(
             {.key = currentKey,
@@ -74,6 +76,7 @@ const QString incomingButton{QStringLiteral("#3b82f6")};
              .line = conflict.start}
         );
         actions.append({.key = bothKey, .text = Conflicts::tr("Accept Both Changes"), .line = conflict.start});
+        actions.append({.key = mergeKey, .text = Conflicts::tr("Merge Editor"), .line = conflict.start});
     }
     return actions;
 }
@@ -88,11 +91,11 @@ const QString incomingButton{QStringLiteral("#3b82f6")};
 
 Conflicts::Conflicts(QObject *parent) : QObject{parent}
 {
-    connect(&Options::shared(), &Options::changed, this, &Conflicts::scan);
+    connect(&Options::shared(), &Options::changed, this, [this] { scan(true); });
     constexpr qint32 settle{150};
     m_scanTimer.setSingleShot(true);
     m_scanTimer.setInterval(settle);
-    connect(&m_scanTimer, &QTimer::timeout, this, &Conflicts::scan);
+    connect(&m_scanTimer, &QTimer::timeout, this, [this] { scan(); });
     sdk::Workspace const *const workspace{sdk::Workspace::shared()};
     if (workspace == nullptr) {
         return;
@@ -119,10 +122,10 @@ void Conflicts::follow(sdk::DocumentRef *document)
     // Loading, then each edit: scanned once they settle.
     m_changed = connect(document, &sdk::DocumentRef::changed, &m_scanTimer, qOverload<>(&QTimer::start));
     m_state = connect(document, &sdk::DocumentRef::stateChanged, &m_scanTimer, qOverload<>(&QTimer::start));
-    scan();
+    scan(true);
 }
 
-void Conflicts::scan()
+void Conflicts::scan(bool force)
 {
     sdk::DocumentRef *const document{m_document};
     if (document == nullptr || document->loading() || document->length() > mostLength) {
@@ -130,7 +133,7 @@ void Conflicts::scan()
     }
     const QString text{document->text()};
     QList<Conflict> conflicts{conflictsIn(text)};
-    if (conflicts.isEmpty() && m_conflicts.isEmpty()) {
+    if (conflicts.isEmpty() && m_conflicts.isEmpty() && !force) {
         return;
     }
     m_conflicts = std::move(conflicts);
@@ -185,6 +188,10 @@ void Conflicts::triggered(qint64 line, const QString &key)
     // Any document with links, active or not.
     auto *const document{qobject_cast<sdk::DocumentRef *>(sender())};
     if (document == nullptr) {
+        return;
+    }
+    if (key == mergeKey) {
+        MergeEditor::shared().resolve(document->url());
         return;
     }
     const QString text{document->text()};

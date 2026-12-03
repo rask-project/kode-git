@@ -68,6 +68,7 @@ namespace
         .group = group,
         .isGroup = false,
         .collapsed = false,
+        .deletion = group == Group::Conflicts && (file.staged == 'D' || file.unstaged == 'D'),
     };
 }
 
@@ -96,6 +97,7 @@ QList<Row> rowsOf(const QList<FileState> &files, quint32 collapsed)
             .group = group,
             .isGroup = true,
             .collapsed = folded,
+            .deletion = false,
         });
         if (folded) {
             continue;

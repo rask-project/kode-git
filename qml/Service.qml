@@ -109,6 +109,14 @@ PluginService {
     }
 
     Command {
+        name: "git.resolveInMergeEditor"
+        onTriggered: {
+            if (Workspace.activeDocument)
+                MergeEditor.resolve(Workspace.activeDocument.url);
+        }
+    }
+
+    Command {
         name: "git.nextConflict"
         onTriggered: conflicts.next()
     }
