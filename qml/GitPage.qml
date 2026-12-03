@@ -491,5 +491,10 @@ Item {
             enabled: repository.activity === ""
             onTriggered: repository.push()
         }
+        MenuItem {
+            text: qsTr("Sync")
+            enabled: repository.activity === "" && repository.hasUpstream
+            onTriggered: repository.sync()
+        }
     }
 }

@@ -31,6 +31,10 @@ class BranchStatus : public QObject
     Q_PROPERTY(bool hasChanges READ hasChanges NOTIFY changed)
     // The files changed, staged or not, untracked too (not ignored): the Git page's badge.
     Q_PROPERTY(qint64 changeCount READ changeCount NOTIFY changed)
+    // The repository's root, once known (Branches' for the menu).
+    Q_PROPERTY(QUrl root READ root NOTIFY changed)
+    // A fetch, pull or push under way ("Pushing…"); empty: none.
+    Q_PROPERTY(QString activity READ activity NOTIFY activityChanged)
 public:
     explicit BranchStatus(QObject *parent = nullptr);
     ~BranchStatus() override;
@@ -49,17 +53,30 @@ public:
     [[nodiscard]] bool hasUpstream() const noexcept { return m_branch.hasUpstream(); }
     [[nodiscard]] bool hasChanges() const noexcept { return m_branch.hasChanges(); }
     [[nodiscard]] qint64 changeCount() const noexcept { return m_changeCount; }
+    [[nodiscard]] QUrl root() const { return m_root; }
+    [[nodiscard]] QString activity() const;
 
     Q_INVOKABLE void refresh();
+    // Remotes' fetch, pull, push (publish without an upstream), sync.
+    Q_INVOKABLE void fetch();
+    Q_INVOKABLE void pull();
+    Q_INVOKABLE void push();
+    Q_INVOKABLE void sync();
+    // A local branch checked out; a new one made and checked out (the status bar's menu).
+    Q_INVOKABLE void switchTo(const QString &name);
+    Q_INVOKABLE void create(const QString &name);
 
 signals:
     void folderChanged();
     void changed();
+    void activityChanged();
+    void failed(const QString &message);
 
 private:
     void setRoot(const QUrl &root);
     void read();
     void decorate(const QList<FileState> &files);
+    void runSwitch(const QStringList &arguments);
 
     Git m_git;
     // Several reasons at once read it once.

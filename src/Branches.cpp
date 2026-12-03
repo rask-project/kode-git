@@ -5,6 +5,7 @@
 #include <QGuiApplication>
 
 #include <algorithm>
+#include <ranges>
 
 namespace kode::plugins::git
 {
@@ -43,6 +44,7 @@ void Branches::setRoot(const QUrl &root)
     beginResetModel();
     m_branches.clear();
     m_localCount = 0;
+    m_ready = 0U;
     endResetModel();
     emit rootChanged();
     emit changed();
@@ -65,6 +67,16 @@ void Branches::setRemotesShown(bool shown)
         shown ? endInsertRows() : endRemoveRows();
     }
     emit changed();
+}
+
+QStringList Branches::localNames() const
+{
+    QStringList names;
+    names.reserve(m_localCount);
+    for (const BranchRef &branch : m_branches | std::views::take(m_localCount)) {
+        names.append(branch.name);
+    }
+    return names;
 }
 
 qint32 Branches::rowCount(const QModelIndex &parent) const
@@ -159,6 +171,7 @@ void Branches::read()
                 m_branches = result.ok() ? refsOf(result.output) : QList<BranchRef>{};
                 m_localCount =
                     std::ranges::count_if(m_branches, [](const BranchRef &branch) { return !branch.remote(); });
+                m_ready = 1U;
                 endResetModel();
                 emit changed();
             }

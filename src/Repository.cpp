@@ -1,6 +1,7 @@
 #include "Repository.h"
 
 #include "Events.h"
+#include "Remotes.h"
 
 #include <Kode/Sdk/Files.h>
 #include <Kode/Sdk/Workspace.h>
@@ -57,6 +58,16 @@ Repository::Repository(QObject *parent) : QAbstractListModel{parent}
         connect(workspace, &sdk::Workspace::documentSaved, this, &Repository::refresh);
     }
     connect(&Events::shared(), &Events::indexChanged, this, &Repository::refresh);
+    connect(&Remotes::shared(), &Remotes::activityChanged, this, [this](const QUrl &root) {
+        if (root == m_root) {
+            emit busyChanged();
+        }
+    });
+    connect(&Remotes::shared(), &Remotes::failed, this, [this](const QObject *requester, const QString &message) {
+        if (requester == this) {
+            emit failed(message);
+        }
+    });
     connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
         if (state == Qt::ApplicationActive) {
             refresh();
@@ -403,51 +414,27 @@ void Repository::run(
 
 void Repository::fetch()
 {
-    runRemote({QStringLiteral("fetch"), QStringLiteral("--prune")}, tr("Fetching…"));
+    Remotes::shared().run(this, m_root, m_branch, Remotes::Action::Fetch);
 }
 
 void Repository::pull()
 {
-    runRemote({QStringLiteral("pull"), QStringLiteral("--ff-only")}, tr("Pulling…"));
+    Remotes::shared().run(this, m_root, m_branch, Remotes::Action::Pull);
 }
 
 void Repository::push()
 {
-    if (hasUpstream() || m_branch.detached()) {
-        runRemote({QStringLiteral("push")}, tr("Pushing…"));
-        return;
-    }
-    // Published to the first remote.
-    const QString branch{m_branch.name};
-    m_git.run(m_root, {QStringLiteral("remote")}, {}, [this, branch](const Git::Result &result) {
-        const QString remote{QString::fromUtf8(result.output).section(u'\n', 0, 0).trimmed()};
-        if (remote.isEmpty()) {
-            emit failed(tr("The repository has no remote to push to."));
-            return;
-        }
-        runRemote({QStringLiteral("push"), QStringLiteral("--set-upstream"), remote, branch}, tr("Publishing…"));
-    });
+    Remotes::shared().run(this, m_root, m_branch, Remotes::Action::Push);
 }
 
-void Repository::runRemote(const QStringList &arguments, const QString &activity)
+void Repository::sync()
 {
-    if (!m_activity.isEmpty()) {
-        return;
-    }
-    m_activity = activity;
-    const bool pull{arguments.constFirst() == u"pull"};
-    run(arguments, {}, [this, pull](const Git::Result &result) {
-        m_activity.clear();
-        emit busyChanged();
-        if (!result.ok()) {
-            emit failed(messageOf(result));
-            return;
-        }
-        // A pull moves HEAD; the others only the remote's branches (read again by finish()).
-        if (pull) {
-            emit Events::shared().headChanged();
-        }
-    });
+    Remotes::shared().run(this, m_root, m_branch, Remotes::Action::Sync);
+}
+
+QString Repository::activity() const
+{
+    return Remotes::shared().activity(m_root);
 }
 
 void Repository::finish(const Git::Result & /*result*/)

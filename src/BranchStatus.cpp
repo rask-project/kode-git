@@ -1,6 +1,7 @@
 #include "BranchStatus.h"
 
 #include "Events.h"
+#include "Remotes.h"
 
 #include <Kode/Sdk/Files.h>
 #include <Kode/Sdk/Types.h>
@@ -23,6 +24,16 @@ BranchStatus::BranchStatus(QObject *parent) : QObject{parent}
     }
     connect(&Events::shared(), &Events::indexChanged, this, &BranchStatus::refresh);
     connect(&Events::shared(), &Events::headChanged, this, &BranchStatus::refresh);
+    connect(&Remotes::shared(), &Remotes::activityChanged, this, [this](const QUrl &root) {
+        if (root == m_root) {
+            emit activityChanged();
+        }
+    });
+    connect(&Remotes::shared(), &Remotes::failed, this, [this](const QObject *requester, const QString &message) {
+        if (requester == this) {
+            emit failed(message);
+        }
+    });
     connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
         if (state == Qt::ApplicationActive) {
             refresh();
@@ -34,6 +45,56 @@ BranchStatus::~BranchStatus()
 {
     decorate({});
     setRoot({});
+}
+
+QString BranchStatus::activity() const
+{
+    return Remotes::shared().activity(m_root);
+}
+
+void BranchStatus::fetch()
+{
+    Remotes::shared().run(this, m_root, m_branch, Remotes::Action::Fetch);
+}
+
+void BranchStatus::pull()
+{
+    Remotes::shared().run(this, m_root, m_branch, Remotes::Action::Pull);
+}
+
+void BranchStatus::push()
+{
+    Remotes::shared().run(this, m_root, m_branch, Remotes::Action::Push);
+}
+
+void BranchStatus::sync()
+{
+    Remotes::shared().run(this, m_root, m_branch, Remotes::Action::Sync);
+}
+
+void BranchStatus::switchTo(const QString &name)
+{
+    runSwitch({QStringLiteral("switch"), name});
+}
+
+void BranchStatus::create(const QString &name)
+{
+    runSwitch({QStringLiteral("switch"), QStringLiteral("--create"), name.trimmed()});
+}
+
+void BranchStatus::runSwitch(const QStringList &arguments)
+{
+    if (m_root.isEmpty()) {
+        return;
+    }
+    m_git.run(m_root, arguments, {}, [this](const Git::Result &result) {
+        emit Events::shared().headChanged();
+        if (!result.ok()) {
+            emit failed(
+                result.error.trimmed().isEmpty() ? QString::fromUtf8(result.output).trimmed() : result.error.trimmed()
+            );
+        }
+    });
 }
 
 void BranchStatus::setRoot(const QUrl &root)

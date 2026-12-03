@@ -31,8 +31,9 @@ stages marked as done.
   the index; not staged: the index against the work tree; ⌥F5 between
   changes), Open File beside it; an untracked or conflicted file opens as
   it is.
-  Fetch, Pull (fast-forward only) and Push in its menu (Publish Branch
-  without an upstream); what is to pull and push under the Commit button,
+  Fetch, Pull (fast-forward only), Push (Publish Branch without an
+  upstream) and Sync (pull, then push) in its menu, shown in the status
+  bar while they run; what is to pull and push under the Commit button,
   with ↓ and ↑. A remote's username, password or passphrase is asked by
   Kode in a sheet.
   Then the branches: the current one first, each against its upstream
@@ -42,7 +43,9 @@ stages marked as done.
   U untracked, R renamed, D deleted, ! conflicted), a dot on the folders
   above them, ignored files dimmed.
 - **The branch** in the status bar: its name (the commit when detached), a
-  dot while the work tree has changes, ↑ ahead and ↓ behind its upstream.
+  dot while the work tree has changes, ↑ ahead and ↓ behind its upstream;
+  a click: the local branches (switch to one), New Branch…, Fetch, Pull,
+  Push, Sync.
 
 Blame runs on the document's text as edited (`git blame --contents -`),
 ignoring whitespace (a setting) and the revisions in
@@ -93,6 +96,9 @@ publishes the zip and its SHA-256 on a GitHub Release.
   (`DocumentRef.setMarks()`); Revert (one undo step) and Stage (`git apply
   --cached`, with the index's lines around it as context: an index changed
   meanwhile refuses it).
+- `src/Remotes`: fetch, pull, push and sync, one at a time per
+  repository, for the page and the status bar alike (Kode's notification
+  while one runs).
 - `src/Branches`: the Git page's branches (`git for-each-ref`, parsed by
   `src/Refs`) and their actions: switch, create, rename, delete.
 - `src/BranchStatus`: a folder's branch and its files' states (`git status

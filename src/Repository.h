@@ -68,7 +68,7 @@ public:
     [[nodiscard]] bool hasUpstream() const noexcept { return m_branch.hasUpstream(); }
     [[nodiscard]] qint64 ahead() const noexcept { return m_branch.ahead; }
     [[nodiscard]] qint64 behind() const noexcept { return m_branch.behind; }
-    [[nodiscard]] QString activity() const { return m_activity; }
+    [[nodiscard]] QString activity() const;
     [[nodiscard]] bool busy() const noexcept { return m_busy > 0; }
 
     [[nodiscard]] qint32 rowCount(const QModelIndex &parent = {}) const override;
@@ -97,6 +97,8 @@ public:
     Q_INVOKABLE void pull();
     // Without an upstream, published to the first remote (-u).
     Q_INVOKABLE void push();
+    // Pull, then push.
+    Q_INVOKABLE void sync();
 
 signals:
     void folderChanged();
@@ -114,15 +116,12 @@ private:
     void runOnPaths(QStringList arguments, const QStringList &paths);
     void run(const QStringList &arguments, const QByteArray &input, std::function<void(const Git::Result &)> done);
     void finish(const Git::Result &result);
-    // A command reaching a remote, `activity` while it runs.
-    void runRemote(const QStringList &arguments, const QString &activity);
     [[nodiscard]] QUrl urlOf(const QString &path) const;
 
     Git m_git;
     QTimer m_refresh;
     QUrl m_folder;
     QUrl m_root;
-    QString m_activity;
     Branch m_branch;
     QList<FileState> m_files;
     QList<Row> m_rows;

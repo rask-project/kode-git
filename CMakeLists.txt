@@ -23,7 +23,7 @@ set_target_properties(git_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # package-plugin makes its zip.
 kode_add_plugin(kodeplugin_git
     MANIFEST kode-plugin.json
-    QML_FILES qml/Service.qml qml/BlameTip.qml qml/BranchItem.qml qml/BranchList.qml qml/ChangeTip.qml qml/GitPage.qml
+    QML_FILES qml/Service.qml qml/BlameTip.qml qml/BranchItem.qml qml/BranchList.qml qml/BranchMenu.qml qml/ChangeTip.qml qml/GitPage.qml
     SOURCES
         src/Git.h src/Git.cpp
         src/Blamer.h src/Blamer.cpp
@@ -32,6 +32,7 @@ kode_add_plugin(kodeplugin_git
         src/Repository.h src/Repository.cpp
         src/BranchStatus.h src/BranchStatus.cpp
         src/Branches.h src/Branches.cpp
+        src/Remotes.h src/Remotes.cpp
 )
 target_link_libraries(kodeplugin_git PRIVATE git_core)
 

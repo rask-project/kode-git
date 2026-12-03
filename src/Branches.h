@@ -24,6 +24,10 @@ class Branches : public QAbstractListModel
     Q_PROPERTY(bool remotesShown READ remotesShown WRITE setRemotesShown NOTIFY changed)
     Q_PROPERTY(qint64 localCount READ localCount NOTIFY changed)
     Q_PROPERTY(qint64 remoteCount READ remoteCount NOTIFY changed)
+    // The local branches' names, the current one first (the status bar's menu).
+    Q_PROPERTY(QStringList localNames READ localNames NOTIFY changed)
+    // Read at least once since the root was set.
+    Q_PROPERTY(bool ready READ ready NOTIFY changed)
 public:
     enum Role : quint16 {
         NameRole = Qt::UserRole + 1,
@@ -45,6 +49,8 @@ public:
     void setRemotesShown(bool shown);
     [[nodiscard]] qint64 localCount() const noexcept { return m_localCount; }
     [[nodiscard]] qint64 remoteCount() const noexcept { return m_branches.size() - m_localCount; }
+    [[nodiscard]] QStringList localNames() const;
+    [[nodiscard]] bool ready() const noexcept { return m_ready != 0U; }
 
     [[nodiscard]] qint32 rowCount(const QModelIndex &parent = {}) const override;
     [[nodiscard]] QVariant data(const QModelIndex &index, qint32 role) const override;
@@ -78,6 +84,7 @@ private:
     qint64 m_localCount{0};
     quint32 m_remotesShown{0U};
     quint32 m_reading{0U};
+    quint32 m_ready{0U};
 };
 
 } // namespace kode::plugins::git
