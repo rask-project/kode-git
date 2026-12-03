@@ -39,10 +39,10 @@ Column {
 
         BarButton {
             implicitWidth: 22
-            implicitHeight: 20
+            implicitHeight: 22
             icon.name: "plus"
-            icon.width: 12
-            icon.height: 12
+            icon.width: 16
+            icon.height: 16
             toolTip: qsTr("New Branch…")
             onClicked: section.newBranchAsked("")
         }

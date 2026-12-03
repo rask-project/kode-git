@@ -40,19 +40,19 @@ Column {
             id: moreButton
 
             implicitWidth: 22
-            implicitHeight: 20
+            implicitHeight: 22
             icon.name: "ellipsis"
-            icon.width: 12
-            icon.height: 12
+            icon.width: 16
+            icon.height: 16
             toolTip: qsTr("More")
             onClicked: titleMenu.popup(moreButton, 0, moreButton.height)
         }
         BarButton {
             implicitWidth: 22
-            implicitHeight: 20
+            implicitHeight: 22
             icon.name: "plus"
-            icon.width: 12
-            icon.height: 12
+            icon.width: 16
+            icon.height: 16
             toolTip: qsTr("New Worktree…")
             onClicked: section.newWorktreeAsked()
         }
