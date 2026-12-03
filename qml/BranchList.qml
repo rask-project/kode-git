@@ -27,53 +27,24 @@ Column {
     signal upstreamAsked(string name, string upstream)
     signal deleteAsked(string name)
 
-    Item {
+    SectionTitle {
         width: section.width
-        height: 24
+        gap: 8
+        text: qsTr("Branches")
+        iconName: "arrow.triangle.branch"
+        iconColor: "#a371f7"
+        count: section.branches.localCount
+        collapsed: section.collapsed
+        onToggled: section.collapsed = !section.collapsed
 
-        HoverHandler {
-            id: titleHover
-        }
-
-        TapHandler {
-            onTapped: section.collapsed = !section.collapsed
-        }
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 12
-            spacing: 4
-
-            IconImage {
-                name: section.collapsed ? "chevron.right" : "chevron.down"
-                sourceSize: Qt.size(10, 10)
-                color: SystemColors.secondaryLabel
-            }
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Branches")
-                font.pixelSize: 11
-                font.weight: Font.DemiBold
-                color: SystemColors.secondaryLabel
-            }
-            BarButton {
-                visible: titleHover.hovered
-                implicitWidth: 22
-                implicitHeight: 20
-                icon.name: "plus"
-                icon.width: 12
-                icon.height: 12
-                toolTip: qsTr("New Branch…")
-                onClicked: section.newBranchAsked("")
-            }
-            Label {
-                Layout.preferredWidth: 16
-                horizontalAlignment: Text.AlignRight
-                text: section.branches.localCount
-                font.pixelSize: 11
-                color: SystemColors.secondaryLabel
-            }
+        BarButton {
+            implicitWidth: 22
+            implicitHeight: 20
+            icon.name: "plus"
+            icon.width: 12
+            icon.height: 12
+            toolTip: qsTr("New Branch…")
+            onClicked: section.newBranchAsked("")
         }
     }
 

@@ -26,65 +26,35 @@ Column {
     signal lockAsked(string path)
     signal removeAsked(string path)
 
-    Item {
+    SectionTitle {
         width: section.width
-        height: 24
+        gap: 8
+        text: qsTr("Worktrees")
+        iconName: "square.stack.3d.up"
+        iconColor: "#3aa8c1"
+        count: section.worktrees.count
+        collapsed: section.collapsed
+        onToggled: section.collapsed = !section.collapsed
 
-        HoverHandler {
-            id: titleHover
+        BarButton {
+            id: moreButton
+
+            implicitWidth: 22
+            implicitHeight: 20
+            icon.name: "ellipsis"
+            icon.width: 12
+            icon.height: 12
+            toolTip: qsTr("More")
+            onClicked: titleMenu.popup(moreButton, 0, moreButton.height)
         }
-
-        TapHandler {
-            onTapped: section.collapsed = !section.collapsed
-        }
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 12
-            spacing: 4
-
-            IconImage {
-                name: section.collapsed ? "chevron.right" : "chevron.down"
-                sourceSize: Qt.size(10, 10)
-                color: SystemColors.secondaryLabel
-            }
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Worktrees")
-                font.pixelSize: 11
-                font.weight: Font.DemiBold
-                color: SystemColors.secondaryLabel
-            }
-            BarButton {
-                id: moreButton
-
-                visible: titleHover.hovered
-                implicitWidth: 22
-                implicitHeight: 20
-                icon.name: "ellipsis"
-                icon.width: 12
-                icon.height: 12
-                toolTip: qsTr("More")
-                onClicked: titleMenu.popup(moreButton, 0, moreButton.height)
-            }
-            BarButton {
-                visible: titleHover.hovered
-                implicitWidth: 22
-                implicitHeight: 20
-                icon.name: "plus"
-                icon.width: 12
-                icon.height: 12
-                toolTip: qsTr("New Worktree…")
-                onClicked: section.newWorktreeAsked()
-            }
-            Label {
-                Layout.preferredWidth: 16
-                horizontalAlignment: Text.AlignRight
-                text: section.worktrees.count
-                font.pixelSize: 11
-                color: SystemColors.secondaryLabel
-            }
+        BarButton {
+            implicitWidth: 22
+            implicitHeight: 20
+            icon.name: "plus"
+            icon.width: 12
+            icon.height: 12
+            toolTip: qsTr("New Worktree…")
+            onClicked: section.newWorktreeAsked()
         }
     }
 

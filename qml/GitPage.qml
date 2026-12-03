@@ -30,6 +30,9 @@ Item {
     property string draft
 
     readonly property var titles: [qsTr("Merge Changes"), qsTr("Staged Changes"), qsTr("Changes"), qsTr("Untracked")]
+    // Each group's symbol and color, as the tree's letters: conflicts red, staged green, changes orange, untracked teal.
+    readonly property var groupIcons: ["exclamationmark.triangle.fill", "checkmark.circle.fill", "pencil.circle.fill", "plus.circle.fill"]
+    readonly property var groupColors: ["#e5534b", "#57ab5a", "#d4a72c", "#3fb950"]
 
     // With nothing staged, Commit All is asked first; an amend starts from the last message.
     function commit(all: bool) {
@@ -398,7 +401,6 @@ Item {
 
             footer: Column {
                 width: list.width
-                topPadding: 6
 
                 BranchList {
                     width: parent.width
@@ -454,19 +456,58 @@ Item {
                 required property int group
                 required property bool isGroup
                 required property bool collapsed
+                required property int index
 
                 readonly property bool staged: row.group === 1
                 readonly property bool discardable: row.group === 2 || row.group === 3
 
                 width: ListView.view.width
-                height: 24
+                height: row.isGroup ? (row.index > 0 ? 36 : 28) : 24
+
+                SectionTitle {
+                    anchors.fill: parent
+                    visible: row.isGroup
+                    gap: row.index > 0 ? 8 : 0
+                    text: page.titles[row.group]
+                    iconName: page.groupIcons[row.group]
+                    iconColor: page.groupColors[row.group]
+                    count: row.count
+                    collapsed: row.collapsed
+                    onToggled: repository.toggle(row.group)
+
+                    BarButton {
+                        visible: row.discardable
+                        implicitWidth: 22
+                        implicitHeight: 20
+                        icon.name: "arrow.uturn.backward"
+                        icon.width: 12
+                        icon.height: 12
+                        toolTip: qsTr("Discard All Changes")
+                        onClicked: page.askDiscard(repository.pathsIn(row.group))
+                    }
+                    BarButton {
+                        implicitWidth: 22
+                        implicitHeight: 20
+                        icon.name: row.staged ? "minus" : "plus"
+                        icon.width: 12
+                        icon.height: 12
+                        toolTip: row.staged ? qsTr("Unstage All Changes") : (row.group === 0 ? qsTr("Mark as Resolved") : qsTr("Stage All Changes"))
+                        onClicked: {
+                            if (row.staged)
+                                repository.unstage(repository.pathsIn(row.group));
+                            else
+                                repository.stage(repository.pathsIn(row.group));
+                        }
+                    }
+                }
 
                 HoverHandler {
                     id: hover
                 }
 
                 TapHandler {
-                    onTapped: row.isGroup ? repository.toggle(row.group) : repository.compare(row.path, row.group)
+                    enabled: !row.isGroup
+                    onTapped: repository.compare(row.path, row.group)
                 }
 
                 Rectangle {
@@ -478,49 +519,36 @@ Item {
                 }
 
                 RowLayout {
+                    visible: !row.isGroup
                     anchors.fill: parent
-                    anchors.leftMargin: row.isGroup ? 10 : 26
+                    anchors.leftMargin: 26
                     anchors.rightMargin: 12
                     spacing: 4
-
-                    IconImage {
-                        visible: row.isGroup
-                        name: row.collapsed ? "chevron.right" : "chevron.down"
-                        sourceSize: Qt.size(10, 10)
-                        color: SystemColors.secondaryLabel
-                    }
 
                     // Its whole width first; the folder takes what is left.
                     Label {
                         Layout.preferredWidth: implicitWidth
                         Layout.minimumWidth: Math.min(implicitWidth, 48)
                         Layout.fillWidth: false
-                        text: row.isGroup ? page.titles[row.group] : row.name
+                        text: row.name
                         elide: Text.ElideMiddle
-                        font.pixelSize: row.isGroup ? 11 : 12
-                        font.weight: row.isGroup ? Font.DemiBold : Font.Normal
-                        color: row.isGroup ? SystemColors.secondaryLabel : SystemColors.label
+                        font.pixelSize: 12
+                        color: SystemColors.label
                     }
 
                     Label {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         Layout.preferredWidth: 0
-                        visible: !row.isGroup
                         text: row.folder
                         elide: Text.ElideLeft
                         font.pixelSize: 11
                         color: SystemColors.tertiaryLabel
                     }
 
-                    Item {
-                        Layout.fillWidth: true
-                        visible: row.isGroup
-                    }
-
                     // A row's actions while the pointer is on it.
                     BarButton {
-                        visible: hover.hovered && !row.isGroup && (row.group === 1 || row.group === 2)
+                        visible: hover.hovered && (row.group === 1 || row.group === 2)
                         implicitWidth: 22
                         implicitHeight: 20
                         icon.name: "doc.text"
@@ -536,8 +564,8 @@ Item {
                         icon.name: "arrow.uturn.backward"
                         icon.width: 12
                         icon.height: 12
-                        toolTip: row.isGroup ? qsTr("Discard All Changes") : qsTr("Discard Changes")
-                        onClicked: page.askDiscard(row.isGroup ? repository.pathsIn(row.group) : [row.path])
+                        toolTip: qsTr("Discard Changes")
+                        onClicked: page.askDiscard([row.path])
                     }
                     BarButton {
                         visible: hover.hovered
@@ -546,24 +574,23 @@ Item {
                         icon.name: row.staged ? "minus" : "plus"
                         icon.width: 12
                         icon.height: 12
-                        toolTip: row.staged ? (row.isGroup ? qsTr("Unstage All Changes") : qsTr("Unstage Changes")) : (row.group === 0 ? qsTr("Mark as Resolved") : (row.isGroup ? qsTr("Stage All Changes") : qsTr("Stage Changes")))
+                        toolTip: row.staged ? qsTr("Unstage Changes") : (row.group === 0 ? qsTr("Mark as Resolved") : qsTr("Stage Changes"))
                         onClicked: {
-                            const paths = row.isGroup ? repository.pathsIn(row.group) : [row.path];
                             if (row.staged)
-                                repository.unstage(paths);
+                                repository.unstage([row.path]);
                             else
-                                repository.stage(paths);
+                                repository.stage([row.path]);
                         }
                     }
 
-                    // A group's count, a file's letter.
+                    // Its letter.
                     Label {
                         Layout.preferredWidth: 16
                         horizontalAlignment: Text.AlignRight
-                        text: row.isGroup ? row.count : row.letter
+                        text: row.letter
                         font.pixelSize: 11
-                        font.weight: row.isGroup ? Font.Normal : Font.DemiBold
-                        color: row.isGroup ? SystemColors.secondaryLabel : row.color
+                        font.weight: Font.DemiBold
+                        color: row.color
                     }
                 }
             }
