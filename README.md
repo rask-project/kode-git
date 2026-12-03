@@ -43,7 +43,8 @@ stages marked as done.
   ↑ ↓, the main one and the window's marked; a click opens one in its own
   window, + makes one (a branch, existing or new, beside the repository in
   `<repository>-worktrees/`), a right click: Open in This Window, Reveal in
-  Finder, Copy Path, Lock…, Remove…; Prune Missing and Repair in the
+  Finder, Copy Path, Lock…, Remove… (its windows closed first, unsaved
+  documents asked about); Prune Missing and Repair in the
   title's menu.
 - **The tree**: each changed file's letter and color (M modified, A added,
   U untracked, R renamed, D deleted, ! conflicted), a dot on the folders

@@ -64,7 +64,8 @@ public:
     // A worktree at `folder` on `branch`: an existing local branch, else a
     // new one from HEAD; opened in a new window once made.
     Q_INVOKABLE void add(const QString &branch, const QString &folder);
-    // With changes and not `force`d: dirty(path) instead.
+    // Its windows and documents closed first (Workspace.closeFolder(): a
+    // document kept stops it); with changes and not `force`d: dirty(path).
     Q_INVOKABLE void remove(const QString &path, bool force);
     Q_INVOKABLE void lock(const QString &path, const QString &reason);
     Q_INVOKABLE void unlock(const QString &path);
@@ -86,6 +87,8 @@ private:
     };
 
     void read();
+    void removeNow(const QString &path, bool force);
+    void folderClosed(const QUrl &folder, bool closed);
     void readStatus(qint32 row);
     // Failures told; `dirtyPath`: a refused remove's (dirty()); `opened`: a folder opened once done.
     void run(const QStringList &arguments, const QString &dirtyPath = {}, const QString &opened = {});
@@ -95,9 +98,12 @@ private:
     QTimer m_refresh;
     QUrl m_root;
     QList<Row> m_rows;
+    // The worktree waiting for its windows to close.
+    QString m_removing;
     quint32 m_reading{0U};
     // The rows' status reads drop for an older list.
     quint32 m_generation{0U};
+    bool m_forceRemove{false};
 };
 
 } // namespace kode::plugins::git

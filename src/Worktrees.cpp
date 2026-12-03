@@ -9,6 +9,7 @@
 #include <QProcess>
 
 #include <algorithm>
+#include <utility>
 
 namespace kode::plugins::git
 {
@@ -39,6 +40,9 @@ Worktrees::Worktrees(QObject *parent) : QAbstractListModel{parent}
     connect(&m_refresh, &QTimer::timeout, this, &Worktrees::read);
     connect(&Events::shared(), &Events::indexChanged, &m_refresh, qOverload<>(&QTimer::start));
     connect(&Events::shared(), &Events::headChanged, &m_refresh, qOverload<>(&QTimer::start));
+    if (const sdk::Workspace *const workspace{sdk::Workspace::shared()}) {
+        connect(workspace, &sdk::Workspace::folderClosed, this, &Worktrees::folderClosed);
+    }
     connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
         if (state == Qt::ApplicationActive) {
             m_refresh.start();
@@ -229,6 +233,29 @@ void Worktrees::add(const QString &branch, const QString &folder)
 }
 
 void Worktrees::remove(const QString &path, bool force)
+{
+    sdk::Workspace *const workspace{sdk::Workspace::shared()};
+    if (workspace == nullptr) {
+        removeNow(path, force);
+        return;
+    }
+    m_removing = path;
+    m_forceRemove = force;
+    workspace->closeFolder(urlOf(path));
+}
+
+void Worktrees::folderClosed(const QUrl &folder, bool closed)
+{
+    if (m_removing.isEmpty() || withoutSlash(folder.path()) != withoutSlash(m_removing)) {
+        return;
+    }
+    const QString path{std::exchange(m_removing, {})};
+    if (closed) {
+        removeNow(path, m_forceRemove);
+    }
+}
+
+void Worktrees::removeNow(const QString &path, bool force)
 {
     QStringList arguments{QStringLiteral("worktree"), QStringLiteral("remove")};
     if (force) {
