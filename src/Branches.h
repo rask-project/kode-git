@@ -61,6 +61,8 @@ public:
     // `name` from `from` (empty: HEAD), checked out.
     Q_INVOKABLE void create(const QString &name, const QString &from);
     Q_INVOKABLE void rename(const QString &name, const QString &newName);
+    // `upstream` ("origin/main") as `name`'s; empty: none.
+    Q_INVOKABLE void setUpstream(const QString &name, const QString &upstream);
     // Not merged and not `force`d: notMerged(name) instead.
     Q_INVOKABLE void remove(const QString &name, bool force);
 

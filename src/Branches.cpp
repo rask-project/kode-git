@@ -229,6 +229,14 @@ void Branches::rename(const QString &name, const QString &newName)
     run({QStringLiteral("branch"), QStringLiteral("--move"), name, newName.trimmed()});
 }
 
+void Branches::setUpstream(const QString &name, const QString &upstream)
+{
+    const QString trimmed{upstream.trimmed()};
+    run(trimmed.isEmpty()
+            ? QStringList{QStringLiteral("branch"), QStringLiteral("--unset-upstream"), name}
+            : QStringList{QStringLiteral("branch"), QStringLiteral("--set-upstream-to=") + trimmed, name});
+}
+
 void Branches::remove(const QString &name, bool force)
 {
     run({QStringLiteral("branch"), force ? QStringLiteral("-D") : QStringLiteral("-d"), name},

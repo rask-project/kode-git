@@ -145,6 +145,22 @@ Item {
         }
     }
 
+    // Set Upstream…: a remote's branch; emptied, none.
+    TextPrompt {
+        id: upstreamPrompt
+
+        property string name
+
+        window: page.Window.window
+        text: qsTr("Upstream of “%1”").arg(upstreamPrompt.name)
+        informativeText: qsTr("A remote's branch (origin/main); empty for none.")
+        buttons: [qsTr("Set"), qsTr("Cancel")]
+        onFinished: (button, value) => {
+            if (button === 0)
+                branchModel.setUpstream(upstreamPrompt.name, value);
+        }
+    }
+
     TextPrompt {
         id: renamePrompt
 
@@ -312,6 +328,11 @@ Item {
                     newBranchPrompt.from = from;
                     newBranchPrompt.value = "";
                     Qt.callLater(newBranchPrompt.open);
+                }
+                onUpstreamAsked: (name, upstream) => {
+                    upstreamPrompt.name = name;
+                    upstreamPrompt.value = upstream !== "" ? upstream : `origin/${name}`;
+                    Qt.callLater(upstreamPrompt.open);
                 }
                 onRenameAsked: name => {
                     renamePrompt.name = name;

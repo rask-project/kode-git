@@ -38,7 +38,8 @@ stages marked as done.
   Kode in a sheet.
   Then the branches: the current one first, each against its upstream
   (↑ ↓), the remotes' under their title; a click switches to one, + makes
-  a new one, a right click: Switch, New Branch From…, Rename…, Delete….
+  a new one, a right click: Switch, New Branch From…, Set Upstream…, Rename…,
+  Delete….
 - **The tree**: each changed file's letter and color (M modified, A added,
   U untracked, R renamed, D deleted, ! conflicted), a dot on the folders
   above them, ignored files dimmed.

@@ -24,6 +24,7 @@ Column {
     // another name for `name`, whether to delete `name`.
     signal newBranchAsked(string from)
     signal renameAsked(string name)
+    signal upstreamAsked(string name, string upstream)
     signal deleteAsked(string name)
 
     Item {
@@ -83,6 +84,7 @@ Column {
             id: row
 
             required property string name
+            required property string upstream
             required property string worktree
             required property int ahead
             required property int behind
@@ -112,6 +114,7 @@ Column {
                 enabled: !row.isTitle
                 onTapped: {
                     branchMenu.name = row.name;
+                    branchMenu.upstream = row.upstream;
                     branchMenu.remote = row.remote;
                     branchMenu.current = row.current;
                     branchMenu.popup();
@@ -168,6 +171,7 @@ Column {
         id: branchMenu
 
         property string name
+        property string upstream
         property bool remote
         property bool current
 
@@ -183,6 +187,11 @@ Column {
             onTriggered: section.newBranchAsked(branchMenu.name)
         }
         MenuSeparator {}
+        MenuItem {
+            text: qsTr("Set Upstream…")
+            enabled: !branchMenu.remote
+            onTriggered: section.upstreamAsked(branchMenu.name, branchMenu.upstream)
+        }
         MenuItem {
             text: qsTr("Rename…")
             enabled: !branchMenu.remote
