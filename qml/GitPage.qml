@@ -462,12 +462,12 @@ Item {
                 readonly property bool discardable: row.group === 2 || row.group === 3
 
                 width: ListView.view.width
-                height: row.isGroup ? (row.index > 0 ? 36 : 28) : 24
+                height: row.isGroup ? (row.index > 0 ? 40 : 32) : 28
 
                 SectionTitle {
                     anchors.fill: parent
                     visible: row.isGroup
-                    gap: row.index > 0 ? 8 : 0
+                    gap: row.index > 0 ? 12 : 0
                     text: page.titles[row.group]
                     iconName: page.groupIcons[row.group]
                     iconColor: page.groupColors[row.group]
@@ -478,7 +478,7 @@ Item {
                     BarButton {
                         visible: row.discardable
                         implicitWidth: 22
-                        implicitHeight: 20
+                        implicitHeight: 22
                         icon.name: "arrow.uturn.backward"
                         icon.width: 12
                         icon.height: 12
@@ -487,10 +487,10 @@ Item {
                     }
                     BarButton {
                         implicitWidth: 22
-                        implicitHeight: 20
+                        implicitHeight: 22
                         icon.name: row.staged ? "minus" : "plus"
-                        icon.width: 12
-                        icon.height: 12
+                        icon.width: 16
+                        icon.height: 16
                         toolTip: row.staged ? qsTr("Unstage All Changes") : (row.group === 0 ? qsTr("Mark as Resolved") : qsTr("Stage All Changes"))
                         onClicked: {
                             if (row.staged)

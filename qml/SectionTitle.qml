@@ -25,7 +25,7 @@ Item {
 
     signal toggled
 
-    implicitHeight: 28 + title.gap
+    implicitHeight: 32 + title.gap
 
     HoverHandler {
         id: hover
@@ -37,7 +37,6 @@ Item {
         onTapped: title.toggled()
     }
 
-    // A button's face, as the SegmentedControl's track.
     Rectangle {
         id: face
 
