@@ -14,8 +14,9 @@ import KodePlugins.Git
 // worktree's folder and branch, a dot while it has changes, ↑ ↓ against its
 // upstream, the main one marked and the window's checked; a click opens it
 // in its window (a new one), a right click: Open in This Window, Compare
-// Document, Switch Branch, Move…, Sync, Pull, Push, Reveal in Finder, Copy
-// Path, Lock…/Unlock, Remove…. The title: + (New Worktree…), Sync All,
+// Document, Switch Branch, Move…, Update from / Merge into / Squash into its
+// base, Sync, Pull, Push, Reveal in Finder, Open in Terminal, Copy Path,
+// Lock…/Unlock, Remove…. The title: + (New Worktree…), Sync All,
 // Prune and Repair in its menu.
 Column {
     id: section
@@ -25,7 +26,7 @@ Column {
 
     signal newWorktreeAsked
     signal lockAsked(string path)
-    signal removeAsked(string path)
+    signal removeAsked(string path, string branch)
     signal moveAsked(string path)
     signal baseAsked(string path, string branch, string base)
 
@@ -200,6 +201,14 @@ Column {
 
                 readonly property bool remoteReady: !menuTarget.missing && !menuTarget.busy
 
+                function indexOf(item: MenuItem): int {
+                    for (let i = 0; i < worktreeMenu.count; ++i) {
+                        if (worktreeMenu.itemAt(i) === item)
+                            return i;
+                    }
+                    return worktreeMenu.count;
+                }
+
                 popupType: Popup.Native
                 onClosed: Qt.callLater(() => worktreeMenuLoader.active = false)
                 Component.onCompleted: worktreeMenu.popup()
@@ -255,7 +264,12 @@ Column {
                 MenuItem {
                     text: menuTarget.base !== "" ? qsTr("Merge into “%1”").arg(menuTarget.base) : qsTr("Merge into Base")
                     enabled: !menuTarget.missing && menuTarget.base !== ""
-                    onTriggered: section.worktrees.mergeIntoBase(menuTarget.path)
+                    onTriggered: section.worktrees.mergeIntoBase(menuTarget.path, false)
+                }
+                MenuItem {
+                    text: menuTarget.base !== "" ? qsTr("Squash into “%1”").arg(menuTarget.base) : qsTr("Squash into Base")
+                    enabled: !menuTarget.missing && menuTarget.base !== ""
+                    onTriggered: section.worktrees.mergeIntoBase(menuTarget.path, true)
                 }
                 MenuItem {
                     text: qsTr("Set Base…")
@@ -279,12 +293,30 @@ Column {
                     onTriggered: section.worktrees.push(menuTarget.path)
                 }
                 MenuSeparator {}
-                MenuItem {
-                    text: qsTr("Reveal in Finder")
-                    enabled: section.worktrees.local && !menuTarget.missing
-                    onTriggered: section.worktrees.reveal(menuTarget.path)
+                // Here only: a native menu ignores an item's visible.
+                Instantiator {
+                    model: section.worktrees.local ? [qsTr("Reveal in Finder"), qsTr("Open in Terminal")] : []
+
+                    delegate: MenuItem {
+                        required property int index
+                        required property string modelData
+
+                        text: modelData
+                        enabled: !menuTarget.missing
+                        onTriggered: {
+                            if (index === 0)
+                                section.worktrees.reveal(menuTarget.path);
+                            else
+                                section.worktrees.openTerminal(menuTarget.path);
+                        }
+                    }
+
+                    onObjectAdded: (index, object) => worktreeMenu.insertItem(worktreeMenu.indexOf(copyPathItem), object)
+                    onObjectRemoved: (index, object) => worktreeMenu.removeItem(object)
                 }
                 MenuItem {
+                    id: copyPathItem
+
                     text: qsTr("Copy Path")
                     onTriggered: section.worktrees.copyPath(menuTarget.path)
                 }
@@ -302,7 +334,7 @@ Column {
                 MenuItem {
                     text: qsTr("Remove…")
                     enabled: !menuTarget.main && !menuTarget.current && !menuTarget.locked
-                    onTriggered: section.removeAsked(menuTarget.path)
+                    onTriggered: section.removeAsked(menuTarget.path, menuTarget.branch)
                 }
             }
         }

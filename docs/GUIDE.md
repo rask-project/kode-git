@@ -33,7 +33,7 @@ to it.
 
 ## Installing
 
-You need Kode 1.5.0 beta 6 or newer (its plugin SDK, 1.6) and `git` on your
+You need a Kode with plugin SDK 1.7 (the release after 1.5.0 beta 6) and `git` on your
 PATH (Xcode's command-line tools have one; so does Homebrew's `git`).
 
 1. In Kode, open **Settings > Plugins**.
@@ -74,16 +74,28 @@ its text and its dates are settings.
 
 **File blame.** **View > Toggle File Blame** (⌃⌥⌘B) adds a column beside
 the line numbers: each run of lines with its date and author, a bar colored
-by age (the newest brightest). Toggle it again to hide it.
+by age (the newest brightest). Toggle it again, or press **Escape** in the
+editor, to hide it. While a commit's
+tip is open, the column tints every line of that commit.
 
 **The commit.** Rest the pointer on a blame label, or click it: a tip shows
-the author, their email, the date, the whole message (selectable), the short
-hash (a click copies the whole one), **Line History**, and the commit's page
-on GitHub, GitLab or Bitbucket when the remote is one of them.
+the author, their email, the date, the whole message (selectable), what the
+commit changed around that line (its removed lines red, added ones green)
+and the short hash (a click copies the whole one). Its links:
+
+- **Show Commit** — the whole commit (its files and patch) in a read-only
+  document;
+- **Line History** — the commits that changed the line (see History);
+- **Previous Revision** — who changed the line before this commit, in the
+  same tip; again for the one before, **Back** to return. "None before it"
+  when the commit added the line;
+- **Copy Link to the Line** and **Open Commit on the Web**, when the remote
+  is on GitHub, GitLab or Bitbucket.
 
 Blame follows the document as you type (it blames the text as edited, not
 the file on disk), ignores whitespace changes (a setting) and the commits
-listed in `.git-blame-ignore-revs`. Files over 20 000 lines are not blamed.
+listed in `.git-blame-ignore-revs`. In files over 20 000 lines only the
+caret's line is blamed (the line blame, no column).
 
 ## Changed lines in the gutter
 
@@ -95,9 +107,13 @@ you would commit): **green** for added lines, **blue** for changed ones, a
 
 - **Click a mark** to see the lines as they were, with **Revert** (put them
   back, one undo step) and **Stage** (stage that change alone, even while
-  the rest of the file stays unstaged). "2 of 5" counts the file's changes.
+  the rest of the file stays unstaged). "2 of 5" counts the file's changes;
+  its arrows show the previous and the next one in the same tip.
 - **Navigate > Next Change / Previous Change** (⌥F5, ⌥⇧F5) go from one to
   the next, round the end.
+- **Stage Selected Lines** in the editor's right-click menu stages only the
+  changed lines you selected, the rest of each change left unstaged (a
+  removal is staged when the line after it is selected).
 - **Stage File** in the editor's right-click menu stages the whole document
   as it is in the editor, unsaved lines too.
 
@@ -128,7 +144,8 @@ Changes**, **Changes**, **Untracked**, **Branches**, **Worktrees**,
   ⌥⇧F5 go through its changes. **Open File** beside it opens the file
   itself. An untracked or conflicted file opens as it is.
 - **Commit…** asks for the message in a sheet: the first line is the
-  summary, Return breaks the line, **⌘↩** commits. With nothing staged it
+  summary (its length shows under the field, orange past 50 characters,
+  the characters beyond tinted), Return breaks the line, **⌘↩** commits. With nothing staged it
   offers **Commit All…** (stage everything, then commit).
 - The **⋯** menu beside it (Commit Options): **Amend Last Commit**, **Sign
   Off**, **Stash…**, **Pop Latest Stash**, Fetch, Pull, Push, Sync, and
@@ -170,9 +187,13 @@ another worktree says "worktree".
   - **Compare with Current** — the files that differ, listed above the
     branches; click one for its diff, × closes the list
   - **New Branch From "…"…**
+  - **Pull**, **Push** (or **Publish Branch**) — that branch, without
+    switching to it (a pull only when it fast-forwards)
   - **Set Upstream…**, **Rename…**, **Delete…** (asked)
 
-A remote branch's **Switch** makes a local branch that tracks it.
+A remote branch's **Switch** makes a local branch that tracks it. A branch
+checked out in another worktree offers **Open Its Worktree** instead of
+Switch (a click opens it too).
 
 ### Worktrees
 
@@ -195,15 +216,21 @@ one this window shows are marked.
     the same file in that worktree
   - **Switch Branch ▸**, **Move…** (its windows follow)
   - **Update from "base"** — bring its base branch in (merge, or rebase: a
-    setting)
-  - **Merge into "base"** — merge its branch into the base, in the
-    worktree where the base is checked out
+    setting); a base with an upstream is fetched and fast-forwarded first,
+    so the remote's commits come along (if it cannot move — offline,
+    diverged — the base as it is here; Git Output says why)
+  - **Merge into "base"**, **Squash into "base"** — merge its branch into
+    the base (or its changes as one commit), in the worktree where the
+    base is checked out; then Kode offers to remove the worktree, with its
+    branch or not
   - **Set Base…** — the branch it was made from is its base; change it
     here (kept in git's config as `branch.<name>.kodeBase`)
   - **Sync**, **Pull**, **Push** (or **Publish Branch**)
-  - **Reveal in Finder**, **Copy Path**
+  - **Reveal in Finder**, **Open in Terminal** (Konsoll, else Terminal;
+    neither on a host), **Copy Path**
   - **Lock…**, **Remove…** (its windows close first; unsaved documents are
-    asked about)
+    asked about), with its branch too (**Remove with Its Branch**: deleted
+    only when merged)
 - The title's menu: **Sync All** (each worktree with an upstream and no
   changes, one after another, then a summary), **Prune Missing**,
   **Repair**.
@@ -223,8 +250,9 @@ included or not.
 
 The repository's commits, newest first, 50 at a time (**Show More**), with
 their branches and tags. The title's toggle shows only the commits of the
-file in view, followed through renames. The field filters by message, or by
-author with `@name`.
+file in view, followed through renames. The field filters by message, by
+author with `@name`, or by path with `/path` (a file or a folder, from the
+repository's top).
 
 - **Click a commit** for its message and files; click a file for its diff
   against the commit's parent.
@@ -265,8 +293,11 @@ once none is left (git's prepared message is kept), **Skip**, or **Abort**
 a click on it offers the same.
 
 The conflicted files are listed under **Merge Changes**. Resolve each one in
-the file or in the merge editor, then stage it (**+**) to mark it resolved.
-A file one side deleted offers **+** (keep it) or the trash (delete it).
+the file or in the merge editor, then stage it (**+**, or **Mark as
+Resolved** in the file) to mark it resolved. Staging a file that still has
+conflict markers asks first (**Stage Anyway**). A file one side deleted
+offers **+** (keep it) or the trash (delete it). Their letter (**!**) also
+shows in a split's documents pop-up and, in red, in the **⌃Tab** switcher.
 
 ## Conflicts in the file
 
@@ -275,11 +306,20 @@ A file one side deleted offers **+** (keep it) or the trash (delete it).
 In the editor, each block git left is tinted: **current** (yours, HEAD)
 green, **incoming** blue, the markers and a diff3 base grey. Above each one:
 **Accept Current Change**, **Accept Incoming Change**, **Accept Both
-Changes** and **Merge Editor**.
+Changes**, **Compare Changes** (the two sides of that block side by side)
+and **Merge Editor**. Each block is also marked in red from its first marker
+to its last, in the gutter and in the minimap.
 
-The same is in **Edit**: Accept Current / Incoming / Both Changes act on the
-block at the caret, in one undo step. **Navigate > Next Conflict / Previous
-Conflict** go from block to block, round the end.
+The same is in **Edit**, and in the editor's right-click menu while the
+caret is inside a block: Accept Current / Incoming / Both Changes act on the
+block at the caret, in one undo step; **Accept All Current / Incoming /
+Both Changes** on every block of the file, in one undo step. **Navigate >
+Next Conflict / Previous Conflict** (⌥F8, ⌥⇧F8) go from block to block,
+round the end; the status bar counts the document's blocks ("2
+conflicts"), a click goes to the next.
+
+Once the last block is gone, **Mark as Resolved** shows above the file's
+first line: it saves the document and stages it.
 
 ## The merge editor
 
@@ -318,6 +358,9 @@ branches (switch to one), **New Branch…**, **Worktrees ▸** (open one, or
 **New Worktree…**), **Fetch**, **Pull**, **Push** and **Sync**. During a
 merge or rebase it shows the state and offers Continue, Skip and Abort.
 
+A warning sign beside it means the host's git is older than 2.25, the
+oldest the plugin is tested with: some commands may fail.
+
 ## Git Output
 
 The bottom panel's **Git Output** page (or Commit Options > **Show Git
@@ -340,14 +383,16 @@ plugin never reads git's words to decide what happened.
 | Toggle File Blame | View | ⌃⌥⌘B |
 | Toggle Line Blame | View | |
 | Next / Previous Change | Navigate | ⌥F5 / ⌥⇧F5 |
+| Stage Selected Lines | editor's right-click menu | |
 | Stage File | editor's right-click menu | |
 | Line History | editor's right-click menu | |
 | Compare with HEAD | editor's right-click menu | |
 | Compare with Index | editor's right-click menu | |
 | Compare With… | editor's right-click menu | |
-| Accept Current / Incoming / Both Changes | Edit | |
+| Accept Current / Incoming / Both Changes | Edit, editor's right-click menu (in a block) | |
+| Accept All Current / Incoming / Both Changes | Edit | |
 | Resolve in Merge Editor | Edit | |
-| Next / Previous Conflict | Navigate | |
+| Next / Previous Conflict | Navigate | ⌥F8 / ⌥⇧F8 |
 | The Git page | View > Sidebar Pages | ⌘2 |
 | Git Output | View > Panel Pages | |
 

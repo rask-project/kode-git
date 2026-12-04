@@ -9,6 +9,7 @@
 #include <Kode/Sdk/Workspace.h>
 
 #include <QGuiApplication>
+#include <QHash>
 
 namespace kode::plugins::git
 {
@@ -45,6 +46,42 @@ BranchStatus::BranchStatus(QObject *parent) : QObject{parent}
         if (state == Qt::ApplicationActive) {
             refresh();
         }
+    });
+}
+
+namespace
+{
+
+// Each machine's git (by its URL's scheme and host): null while asked.
+QHash<QString, QVersionNumber> &gitVersions()
+{
+    static QHash<QString, QVersionNumber> versions;
+    return versions;
+}
+
+[[nodiscard]] QString machineOf(const QUrl &url)
+{
+    return url.scheme() + QStringLiteral("://") + url.authority();
+}
+
+} // namespace
+
+QString BranchStatus::oldGit() const
+{
+    const QVersionNumber version{gitVersions().value(machineOf(m_folder))};
+    return !version.isNull() && version < leastGit ? version.toString() : QString{};
+}
+
+void BranchStatus::checkVersion()
+{
+    const QString machine{machineOf(m_folder)};
+    if (gitVersions().contains(machine)) {
+        return;
+    }
+    gitVersions().insert(machine, {});
+    m_git.run(m_folder, {QStringLiteral("version")}, {}, [this, machine](const Git::Result &result) {
+        gitVersions().insert(machine, gitVersionOf(result.output));
+        emit changed();
     });
 }
 
@@ -199,6 +236,7 @@ void BranchStatus::read()
             m_worktreeName =
                 lines.size() == 3 && lines.at(1) != lines.at(2) ? lines.at(0).section(u'/', -1) : QString{};
             setRoot(found);
+            checkVersion();
             status();
         }
     );

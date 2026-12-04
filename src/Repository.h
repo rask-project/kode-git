@@ -92,6 +92,9 @@ public:
     Q_INVOKABLE void compare(const QString &path, qint32 group);
     Q_INVOKABLE void stage(const QStringList &paths);
     Q_INVOKABLE void unstage(const QStringList &paths);
+    // Conflicted files staged as resolved, unless conflict markers are left
+    // in some: markersLeft(those, paths) instead (stage() then stages anyway).
+    Q_INVOKABLE void markResolved(const QStringList &paths);
     // Deleted and staged so: a conflict where one side deleted them, resolved by deleting.
     Q_INVOKABLE void remove(const QStringList &paths);
     // The work tree's changes lost (from the index); untracked files to the Trash.
@@ -114,6 +117,7 @@ signals:
     void busyChanged();
     void committed();
     void lastMessageRead(const QString &message);
+    void markersLeft(const QStringList &files, const QStringList &paths);
     void failed(const QString &message);
 
 private:

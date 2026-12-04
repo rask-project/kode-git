@@ -78,6 +78,33 @@ void Remotes::run(const QObject *requester, const QUrl &root, const Branch &bran
     }
 }
 
+void Remotes::runBranch(
+    const QObject *requester,
+    const QUrl &root,
+    const QString &branch,
+    const QString &upstream,
+    Action action
+)
+{
+    if (root.isEmpty() || m_activity.contains(root)) {
+        return;
+    }
+    const QString remote{upstream.section(u'/', 0, 0)};
+    const QString remoteBranch{upstream.section(u'/', 1)};
+    if (action == Action::Pull && !upstream.isEmpty()) {
+        // No '+': refused unless it fast-forwards.
+        start(requester, root, {QStringLiteral("fetch"), remote, remoteBranch + u':' + branch}, tr("Pulling…"));
+        return;
+    }
+    if (action == Action::Push && !upstream.isEmpty()) {
+        start(requester, root, {QStringLiteral("push"), remote, branch + u':' + remoteBranch}, tr("Pushing…"));
+        return;
+    }
+    if (action == Action::Push) {
+        push(requester, root, {.name = branch, .ahead = 0, .behind = 0, .flags = 0U});
+    }
+}
+
 void Remotes::push(const QObject *requester, const QUrl &root, const Branch &branch)
 {
     if (branch.hasUpstream() || branch.detached()) {

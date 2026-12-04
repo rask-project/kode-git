@@ -52,6 +52,12 @@ public:
     // The active document's whole text into the index, as edited (unsaved
     // lines too, as a change's Stage), new files added.
     Q_INVOKABLE void stageFile();
+    // The active editor's selected lines of its changes into the index (the caret's line without a selection).
+    Q_INVOKABLE void stageSelection();
+    // The line of the change `step` changes away from the one marked on `line` (round the ends); -1: none.
+    Q_INVOKABLE [[nodiscard]] qint64 changeLine(qint64 line, qint32 step) const;
+    // The active editor's caret on `line`.
+    Q_INVOKABLE void goTo(qint64 line) const;
     // Line History of the active editor's selected lines (the caret's line without a selection).
     Q_INVOKABLE void lineHistory();
     // The active document as edited against its file at `revision` (a
@@ -86,6 +92,8 @@ private:
     void diff(const sdk::DocumentRef *document);
     void diffScheduled();
     void show(const Entry &entry) const;
+    // `text` as the index's version of `name` (in `folder`), its mode kept, new files added.
+    void writeIndex(const QUrl &folder, const QString &name, const QByteArray &text);
     [[nodiscard]] Entry *entryOf(const sdk::DocumentRef *document);
     [[nodiscard]] const Entry *activeEntry() const;
 

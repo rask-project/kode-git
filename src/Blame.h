@@ -15,6 +15,8 @@ struct Commit {
     QString author;
     QString email;
     QString summary;
+    // The file's path in that commit, from the repository's root.
+    QString path;
     // Seconds since the epoch.
     qint64 time{0};
 
@@ -22,11 +24,13 @@ struct Commit {
     [[nodiscard]] bool uncommitted() const;
 };
 
-// Lines line..line + count - 1 (0-based) last changed by commits[commit].
+// Lines line..line + count - 1 (0-based) last changed by commits[commit],
+// where they were lines origin..origin + count - 1 of its file.
 struct BlameRun {
     qint64 line{0};
     qint64 count{1};
     qint64 commit{0};
+    qint64 origin{0};
 };
 
 struct Blame {
@@ -57,6 +61,17 @@ struct Blame {
 // The commit's page on GitHub, GitLab or Bitbucket from the remote's URL
 // (https or ssh); empty for another host.
 [[nodiscard]] QString commitLink(const QString &remote, const QString &hash);
+
+// The commit's file at `line` (0-based) on GitHub, GitLab or Bitbucket; empty for another host.
+[[nodiscard]] QString lineLink(const QString &remote, const QString &hash, const QString &path, qint64 line);
+
+// Runs of the same commit side by side joined (the gutter's blocks), whatever their origins.
+[[nodiscard]] QList<BlameRun> joinedRuns(const QList<BlameRun> &runs);
+
+// What a commit changed around its file's `line` (0-based), from `git show
+// -U0`'s patch of that file: the hunk's removed and added lines ("-…",
+// "+…"), at most `most`; empty when no hunk holds it.
+[[nodiscard]] QString hunkAround(QByteArrayView patch, qint64 line, qsizetype most = 12);
 
 // The age bar's color ("#rrggbb"): the newest warm, the oldest cold, as GitLens' heatmap.
 [[nodiscard]] QString ageColor(qint64 time, qint64 oldest, qint64 newest);

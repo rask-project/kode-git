@@ -3,6 +3,7 @@
 #include <QByteArrayView>
 #include <QList>
 #include <QString>
+#include <QVersionNumber>
 
 namespace kode::plugins::git
 {
@@ -71,5 +72,10 @@ struct Look {
     QString color;
 };
 [[nodiscard]] Look lookOf(FileState::Kind kind);
+
+// `git version`'s ("git version 2.39.3 (Apple Git-146)"); null when it is not that.
+[[nodiscard]] QVersionNumber gitVersionOf(QByteArrayView output);
+// What the plugin needs (switch, restore, status --porcelain=v2, blame --contents).
+inline const QVersionNumber leastGit{2, 25};
 
 } // namespace kode::plugins::git

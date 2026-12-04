@@ -38,6 +38,7 @@ constexpr qsizetype shortHash{40};
 // A header line: "<hash> <original line> <final line>[ <lines in the group>]".
 struct Header {
     QByteArrayView hash;
+    qint64 origin{0};
     qint64 line{0};
 };
 
@@ -50,10 +51,12 @@ struct Header {
     }
     bool ok{false};
     const qint64 line{words.at(2).toLongLong(&ok)};
-    if (!ok || line < 1) {
+    bool originOk{false};
+    const qint64 origin{words.at(1).toLongLong(&originOk)};
+    if (!ok || !originOk || line < 1 || origin < 1) {
         return std::nullopt;
     }
-    return Header{.hash = words.front(), .line = line - 1};
+    return Header{.hash = words.front(), .origin = origin - 1, .line = line - 1};
 }
 
 // A commit's field from its line ("author Ann", "author-time 1700000000"…).
@@ -73,6 +76,8 @@ void readField(Commit &commit, QByteArrayView text)
         commit.time = time->toLongLong();
     } else if (const auto summary{field("summary")}) {
         commit.summary = QString::fromUtf8(*summary);
+    } else if (const auto path{field("filename")}) {
+        commit.path = QString::fromUtf8(*path);
     }
 }
 
@@ -89,6 +94,7 @@ std::optional<Blame> parseBlame(QByteArrayView porcelain)
     QHash<QByteArray, qint64> commits;
     qint64 current{-1};
     qint64 line{-1};
+    qint64 origin{-1};
     for (const QByteArrayView text : parts(porcelain, '\n')) {
         if (text.isEmpty()) {
             continue;
@@ -97,12 +103,13 @@ std::optional<Blame> parseBlame(QByteArrayView porcelain)
             if (current < 0) {
                 return std::nullopt;
             }
-            // Each line once: a run grows while the commit stays.
+            // Each line once: a run grows while the commit stays and its lines follow there too.
             BlameRun *const last{blame.runs.isEmpty() ? nullptr : &blame.runs.last()};
-            if (last != nullptr && last->commit == current && last->line + last->count == line) {
+            if (last != nullptr && last->commit == current && last->line + last->count == line &&
+                last->origin + last->count == origin) {
                 ++last->count;
             } else {
-                blame.runs.append({.line = line, .count = 1, .commit = current});
+                blame.runs.append({.line = line, .count = 1, .commit = current, .origin = origin});
             }
             current = -1;
             continue;
@@ -120,9 +127,12 @@ std::optional<Blame> parseBlame(QByteArrayView porcelain)
         if (current < 0) {
             current = blame.commits.size();
             commits.insert(hash, current);
-            blame.commits.append({.hash = QString::fromLatin1(hash), .author = {}, .email = {}, .summary = {}});
+            blame.commits.append(
+                {.hash = QString::fromLatin1(hash), .author = {}, .email = {}, .summary = {}, .path = {}}
+            );
         }
         line = found->line;
+        origin = found->origin;
     }
     if (current >= 0) {
         return std::nullopt;
@@ -192,35 +202,137 @@ QString columnText(const Commit &commit, const QString &email, qsizetype nameLen
     return date + u' ' + name;
 }
 
-QString commitLink(const QString &remote, const QString &hash)
+namespace
+{
+
+// A remote's site and the repository's path there ("github.com", "owner/repo"); empty: unknown.
+struct Site {
+    QString host;
+    QString path;
+};
+
+[[nodiscard]] Site siteOf(const QString &remote)
 {
     // git@github.com:owner/repo.git, ssh://git@github.com/owner/repo, https://github.com/owner/repo.git
     QString address{remote.trimmed()};
     if (address.endsWith(QStringLiteral(".git"))) {
         address.chop(4);
     }
-    QString host;
-    QString path;
+    Site site;
     if (const QUrl url{address}; url.isValid() && !url.scheme().isEmpty() && !url.host().isEmpty()) {
-        host = url.host();
-        path = url.path().mid(1);
+        site = {.host = url.host(), .path = url.path().mid(1)};
     } else if (const qsizetype colon{address.indexOf(u':')}; colon > 0) {
-        host = address.first(colon).section(u'@', -1);
-        path = address.sliced(colon + 1);
+        site = {.host = address.first(colon).section(u'@', -1), .path = address.sliced(colon + 1)};
     }
-    if (path.isEmpty()) {
-        return {};
+    return site.path.isEmpty() ? Site{} : site;
+}
+
+} // namespace
+
+QString commitLink(const QString &remote, const QString &hash)
+{
+    const Site site{siteOf(remote)};
+    if (site.host == QStringLiteral("github.com")) {
+        return QStringLiteral("https://github.com/%1/commit/%2").arg(site.path, hash);
     }
-    if (host == QStringLiteral("github.com")) {
-        return QStringLiteral("https://github.com/%1/commit/%2").arg(path, hash);
+    if (site.host == QStringLiteral("gitlab.com")) {
+        return QStringLiteral("https://gitlab.com/%1/-/commit/%2").arg(site.path, hash);
     }
-    if (host == QStringLiteral("gitlab.com")) {
-        return QStringLiteral("https://gitlab.com/%1/-/commit/%2").arg(path, hash);
-    }
-    if (host == QStringLiteral("bitbucket.org")) {
-        return QStringLiteral("https://bitbucket.org/%1/commits/%2").arg(path, hash);
+    if (site.host == QStringLiteral("bitbucket.org")) {
+        return QStringLiteral("https://bitbucket.org/%1/commits/%2").arg(site.path, hash);
     }
     return {};
+}
+
+QString lineLink(const QString &remote, const QString &hash, const QString &path, qint64 line)
+{
+    const Site site{siteOf(remote)};
+    const QString file{QString::fromUtf8(QUrl::toPercentEncoding(path, "/"))};
+    const qint64 number{line + 1};
+    if (site.host == QStringLiteral("github.com")) {
+        return QStringLiteral("https://github.com/%1/blob/%2/%3#L%4").arg(site.path, hash, file).arg(number);
+    }
+    if (site.host == QStringLiteral("gitlab.com")) {
+        return QStringLiteral("https://gitlab.com/%1/-/blob/%2/%3#L%4").arg(site.path, hash, file).arg(number);
+    }
+    if (site.host == QStringLiteral("bitbucket.org")) {
+        return QStringLiteral("https://bitbucket.org/%1/src/%2/%3#lines-%4").arg(site.path, hash, file).arg(number);
+    }
+    return {};
+}
+
+QList<BlameRun> joinedRuns(const QList<BlameRun> &runs)
+{
+    QList<BlameRun> joined;
+    joined.reserve(runs.size());
+    for (const BlameRun &run : runs) {
+        if (!joined.isEmpty() && joined.last().commit == run.commit &&
+            joined.last().line + joined.last().count == run.line) {
+            joined.last().count += run.count;
+        } else {
+            joined.append(run);
+        }
+    }
+    return joined;
+}
+
+namespace
+{
+
+// A hunk header's new lines ("@@ -a,b +c,d @@": c - 1, d; d 1 when left out), 0-based.
+struct NewLines {
+    qint64 first{0};
+    qint64 count{0};
+};
+
+[[nodiscard]] NewLines newLinesOf(QByteArrayView header)
+{
+    const qsizetype plus{header.indexOf('+')};
+    const qsizetype end{plus < 0 ? -1 : header.indexOf(' ', plus)};
+    if (end < 0) {
+        return {};
+    }
+    const QByteArrayView range{header.sliced(plus + 1, end - plus - 1)};
+    const qsizetype comma{range.indexOf(',')};
+    return {
+        .first = (comma < 0 ? range : range.first(comma)).toLongLong() - 1,
+        .count = comma < 0 ? 1 : range.sliced(comma + 1).toLongLong(),
+    };
+}
+
+} // namespace
+
+QString hunkAround(QByteArrayView patch, qint64 line, qsizetype most)
+{
+    QStringList kept;
+    // Where `line` is among the hunk's lines kept.
+    qsizetype at{-1};
+    qint64 next{0};
+    bool inside{false};
+    for (const QByteArrayView text : parts(patch, '\n')) {
+        if (text.startsWith("@@")) {
+            if (inside) {
+                break;
+            }
+            const NewLines lines{newLinesOf(text)};
+            inside = line >= lines.first && line < lines.first + lines.count;
+            next = lines.first;
+            continue;
+        }
+        if (!inside || !(text.startsWith('+') || text.startsWith('-'))) {
+            continue;
+        }
+        if (text.startsWith('+')) {
+            if (next == line) {
+                at = kept.size();
+            }
+            ++next;
+        }
+        kept.append(QString::fromUtf8(text));
+    }
+    // A window of the hunk around the line.
+    const qsizetype start{std::clamp<qsizetype>(at - (most / 2), 0, std::max<qsizetype>(0, kept.size() - most))};
+    return kept.sliced(start, std::min(most, kept.size() - start)).join(u'\n');
 }
 
 QString ageColor(qint64 time, qint64 oldest, qint64 newest)

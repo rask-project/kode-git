@@ -50,4 +50,11 @@ struct Mark {
 [[nodiscard]] QByteArray
 patchOf(const QString &path, const Hunk &hunk, const QStringList &base, const QStringList &lines);
 
+// The index's text (`base`) with the document's lines first..last (0-based)
+// of each change staged and the rest left as they are: a changed line pairs
+// with the index's line it replaced; lines only removed go when their mark's
+// line is selected, the extra removed lines of a change when all of it is.
+[[nodiscard]] QString
+stagedText(const QStringList &base, const QStringList &lines, const QList<Hunk> &hunks, qint64 first, qint64 last);
+
 } // namespace kode::plugins::git

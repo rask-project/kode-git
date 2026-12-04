@@ -302,6 +302,35 @@ void Repository::stage(const QStringList &paths)
     runOnPaths({QStringLiteral("add")}, paths);
 }
 
+void Repository::markResolved(const QStringList &paths)
+{
+    if (paths.isEmpty()) {
+        return;
+    }
+    // The files as they are on disk, whatever the index holds; 1: none matched.
+    QStringList arguments{
+        QStringLiteral("grep"),
+        QStringLiteral("--no-index"),
+        QStringLiteral("-l"),
+        QStringLiteral("-E"),
+        QStringLiteral("-e"),
+        QStringLiteral("^(<{7}|>{7})( |$)"),
+        QStringLiteral("--"),
+    };
+    arguments.append(paths);
+    if (!known()) {
+        return;
+    }
+    m_git.run(m_root, arguments, {}, [this, paths](const Git::Result &result) {
+        const QStringList left{QString::fromUtf8(result.output).split(u'\n', Qt::SkipEmptyParts)};
+        if (result.ok() && !left.isEmpty()) {
+            emit markersLeft(left, paths);
+            return;
+        }
+        stage(paths);
+    });
+}
+
 void Repository::remove(const QStringList &paths)
 {
     runOnPaths({QStringLiteral("rm"), QStringLiteral("-q")}, paths);

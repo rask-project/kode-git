@@ -37,6 +37,8 @@ class BranchStatus : public QObject
     Q_PROPERTY(QString worktreeName READ worktreeName NOTIFY changed)
     // A fetch, pull or push under way ("Pushing…"); empty: none.
     Q_PROPERTY(QString activity READ activity NOTIFY activityChanged)
+    // The folder's git when older than the plugin needs ("2.20.1"); empty: recent enough, or not known yet.
+    Q_PROPERTY(QString oldGit READ oldGit NOTIFY changed)
 public:
     explicit BranchStatus(QObject *parent = nullptr);
     ~BranchStatus() override;
@@ -58,6 +60,7 @@ public:
     [[nodiscard]] QUrl root() const { return m_root; }
     [[nodiscard]] QString worktreeName() const { return m_worktreeName; }
     [[nodiscard]] QString activity() const;
+    [[nodiscard]] QString oldGit() const;
 
     Q_INVOKABLE void refresh();
     // Remotes' fetch, pull, push (publish without an upstream), sync.
@@ -82,6 +85,8 @@ private:
     void runSwitch(const QStringList &arguments);
     // Options' fetchMinutes: the window's repository fetched that often.
     void scheduleFetch();
+    // `git version` where the folder is, once per machine (here, or a host).
+    void checkVersion();
 
     Git m_git;
     // Several reasons at once read it once.

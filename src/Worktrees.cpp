@@ -235,15 +235,17 @@ const Worktrees::Row *Worktrees::rowAt(const QString &path) const
     return found != m_rows.end() && !found->worktree.missing() ? &*found : nullptr;
 }
 
-void Worktrees::runIn(const QString &path, const QStringList &arguments)
+void Worktrees::runIn(const QString &path, const QStringList &arguments, const QString &merged)
 {
-    m_git.runMerging(urlOf(path), arguments, [this, path](const Git::Result &result) {
+    m_git.runMerging(urlOf(path), arguments, [this, path, merged](const Git::Result &result) {
         emit Events::shared().headChanged();
         emit Events::shared().indexChanged();
         if (stoppedOnConflicts(result)) {
             emit conflictsIn(path);
         } else if (!result.ok()) {
             emit failed(messageOf(result));
+        } else if (!merged.isEmpty()) {
+            emit mergedIntoBase(merged);
         }
         emit finished();
     });
@@ -256,6 +258,58 @@ void Worktrees::updateFromBase(const QString &path)
     if (base.isEmpty()) {
         return;
     }
+    // The base brought up to its upstream first (fast-forward only), so the remote's commits come too.
+    m_git.run(
+        urlOf(path),
+        {QStringLiteral("for-each-ref"),
+         QStringLiteral("--format=%(upstream:remotename)%00%(upstream:remoteref)"),
+         QStringLiteral("refs/heads/") + base},
+        {},
+        [this, path, base](const Git::Result &result) {
+            const QList<QByteArray> upstream{result.output.trimmed().split('\0')};
+            if (!result.ok() || upstream.size() != 2 || upstream.front().isEmpty()) {
+                mergeBase(path, base);
+                return;
+            }
+            fastForwardBase(path, base, QString::fromUtf8(upstream.front()), QString::fromUtf8(upstream.back()));
+        }
+    );
+}
+
+void Worktrees::fastForwardBase(const QString &path, const QString &base, const QString &remote, const QString &ref)
+{
+    const auto checkedOut{std::ranges::find_if(m_rows, [&base](const Row &each) {
+        return each.worktree.branch == base && !each.worktree.missing();
+    })};
+    // Not moved (offline, diverged, a merge under way there): the base as it is here; Git Output tells why.
+    const auto then{[this, path, base](const Git::Result & /*result*/) { mergeBase(path, base); }};
+    if (checkedOut == m_rows.end()) {
+        // Checked out nowhere: the fetch moves it (refused unless it fast-forwards).
+        m_git.run(
+            urlOf(path),
+            {QStringLiteral("fetch"), remote, ref + u':' + QStringLiteral("refs/heads/") + base},
+            {},
+            then
+        );
+        return;
+    }
+    const QString where{checkedOut->worktree.path};
+    m_git.run(urlOf(path), {QStringLiteral("fetch"), remote}, {}, [this, where, then](const Git::Result &fetched) {
+        if (!fetched.ok()) {
+            then(fetched);
+            return;
+        }
+        m_git.run(
+            urlOf(where),
+            {QStringLiteral("merge"), QStringLiteral("--ff-only"), QStringLiteral("@{upstream}")},
+            {},
+            then
+        );
+    });
+}
+
+void Worktrees::mergeBase(const QString &path, const QString &base)
+{
     runIn(
         path,
         Options::shared().updateByRebase() ? QStringList{QStringLiteral("rebase"), base}
@@ -263,7 +317,7 @@ void Worktrees::updateFromBase(const QString &path)
     );
 }
 
-void Worktrees::mergeIntoBase(const QString &path)
+void Worktrees::mergeIntoBase(const QString &path, bool squash)
 {
     const Row *const row{rowAt(path)};
     const QString base{row != nullptr ? baseOf(*row) : QString{}};
@@ -277,7 +331,41 @@ void Worktrees::mergeIntoBase(const QString &path)
         emit failed(tr("“%1” is not checked out in any worktree: check it out somewhere to merge into it.").arg(base));
         return;
     }
-    runIn(target->worktree.path, {QStringLiteral("merge"), QStringLiteral("--no-edit"), row->worktree.branch});
+    if (!squash) {
+        runIn(
+            target->worktree.path,
+            {QStringLiteral("merge"), QStringLiteral("--no-edit"), row->worktree.branch},
+            row->worktree.path
+        );
+        return;
+    }
+    const QString into{target->worktree.path};
+    const QString merged{row->worktree.path};
+    m_git.runMerging(
+        urlOf(into),
+        {QStringLiteral("merge"), QStringLiteral("--squash"), row->worktree.branch},
+        [this, into, merged](const Git::Result &squashed) {
+            if (!squashed.ok()) {
+                emit Events::shared().indexChanged();
+                if (stoppedOnConflicts(squashed)) {
+                    emit conflictsIn(into);
+                } else {
+                    emit failed(messageOf(squashed));
+                }
+                emit finished();
+                return;
+            }
+            // Committed with git's squash message (SQUASH_MSG), no editor.
+            runIn(
+                into,
+                {QStringLiteral("-c"),
+                 QStringLiteral("core.editor=true"),
+                 QStringLiteral("commit"),
+                 QStringLiteral("--no-edit")},
+                merged
+            );
+        }
+    );
 }
 
 void Worktrees::setBase(const QString &path, const QString &base)
@@ -433,14 +521,17 @@ void Worktrees::add(bool newBranch, const QString &name, const QString &folder, 
     );
 }
 
-void Worktrees::remove(const QString &path, bool force)
+void Worktrees::remove(const QString &path, bool force, bool withBranch)
 {
+    const Row *const row{rowAt(path)};
+    const QString branch{withBranch && row != nullptr ? row->worktree.branch : QString{}};
     sdk::Workspace *const workspace{sdk::Workspace::shared()};
     if (workspace == nullptr) {
-        removeNow(path, force);
+        removeNow(path, force, branch);
         return;
     }
     m_removing = path;
+    m_removingBranch = branch;
     m_forceRemove = force;
     workspace->closeFolder(urlOf(path));
 }
@@ -451,19 +542,37 @@ void Worktrees::folderClosed(const QUrl &folder, bool closed)
         return;
     }
     const QString path{std::exchange(m_removing, {})};
+    const QString branch{std::exchange(m_removingBranch, {})};
     if (closed) {
-        removeNow(path, m_forceRemove);
+        removeNow(path, m_forceRemove, branch);
     }
 }
 
-void Worktrees::removeNow(const QString &path, bool force)
+void Worktrees::removeNow(const QString &path, bool force, const QString &branch)
 {
     QStringList arguments{QStringLiteral("worktree"), QStringLiteral("remove")};
     if (force) {
         arguments.append(QStringLiteral("--force"));
     }
     arguments.append(path);
-    run(arguments, force ? QString{} : path);
+    if (branch.isEmpty()) {
+        run(arguments, force ? QString{} : path);
+        return;
+    }
+    m_git.run(m_root, arguments, {}, [this, path, force, branch](const Git::Result &result) {
+        if (result.ok()) {
+            run({QStringLiteral("branch"), QStringLiteral("-d"), branch});
+            return;
+        }
+        emit Events::shared().headChanged();
+        const QString message{messageOf(result)};
+        if (!force && message.contains(u"--force")) {
+            emit dirty(path);
+        } else {
+            emit failed(message);
+        }
+        emit finished();
+    });
 }
 
 void Worktrees::sync(const QString &path)
@@ -658,6 +767,27 @@ void Worktrees::reveal(const QString &path) const
     if (local()) {
         QProcess::startDetached(QStringLiteral("/usr/bin/open"), {QStringLiteral("-R"), path});
     }
+}
+
+void Worktrees::openTerminal(const QString &path) const
+{
+    if (!local()) {
+        return;
+    }
+    // Konsoll (the rask-project's terminal) when it is there, else Apple's.
+    QProcess::startDetached(
+        QStringLiteral("/bin/sh"),
+        {QStringLiteral("-c"),
+         QStringLiteral("open -a Konsoll \"$1\" 2>/dev/null || open -a Terminal \"$1\""),
+         QStringLiteral("sh"),
+         path}
+    );
+}
+
+QString Worktrees::branchOf(const QString &path) const
+{
+    const Row *const row{rowAt(path)};
+    return row != nullptr ? row->worktree.branch : QString{};
 }
 
 void Worktrees::copyPath(const QString &path) const

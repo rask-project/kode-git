@@ -63,7 +63,20 @@ void History::setRoot(const QUrl &root)
         return;
     }
     m_root = root;
+    m_remote.clear();
     emit rootChanged();
+    if (!root.isEmpty()) {
+        m_git.run(
+            root,
+            {QStringLiteral("config"), QStringLiteral("--get"), QStringLiteral("remote.origin.url")},
+            {},
+            [this, root](const Git::Result &result) {
+                if (root == m_root && result.ok()) {
+                    m_remote = QString::fromUtf8(result.output).trimmed();
+                }
+            }
+        );
+    }
     takeLines();
     followDocument();
     m_refresh.start();
@@ -381,6 +394,11 @@ void History::compareWithCurrent(const QString &hash)
             });
         }
     );
+}
+
+QString History::webLink(const QString &hash) const
+{
+    return commitLink(m_remote, hash);
 }
 
 void History::copyHash(const QString &hash) const

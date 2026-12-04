@@ -35,7 +35,7 @@ struct ChangedFile {
 struct LogQuery {
     // A file's history (followed through renames); empty: the repository's.
     QString path;
-    // In the message; "@name": by author.
+    // In the message; "@name": by author; "/path": touching a file or folder (from the root; the repository's history).
     QString filter;
     qint64 skip{0};
     // With `path`, its lines first…last (1-based, `log -L`); 0: the whole file.

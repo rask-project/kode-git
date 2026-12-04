@@ -80,6 +80,27 @@ Item {
             failure.informativeText = text;
             failure.open();
         }
+        onMarkersLeft: (files, paths) => {
+            markersQuestion.paths = paths;
+            markersQuestion.text = files.length === 1 ? qsTr("“%1” still has conflict markers.").arg(files[0].split("/").pop()) : qsTr("%1 files still have conflict markers.").arg(files.length);
+            Qt.callLater(markersQuestion.open);
+        }
+    }
+
+    // Marked as resolved with <<<<<<< or >>>>>>> left in a file.
+    Alert {
+        id: markersQuestion
+
+        property list<string> paths
+
+        window: page.Window.window
+        style: Alert.Warning
+        informativeText: qsTr("Staged so, the markers are committed with the file.")
+        buttons: [qsTr("Stage Anyway"), qsTr("Cancel")]
+        onFinished: button => {
+            if (button === 0)
+                repository.stage(markersQuestion.paths);
+        }
     }
 
     // The commit's message: a native sheet, as long as it needs (Return breaks the line, ⌘↩ commits).
@@ -90,6 +111,8 @@ Item {
 
         window: page.Window.window
         multiline: true
+        // The summary's length counted, past 50 tinted (git's convention, as VS Code's).
+        firstLineLimit: 50
         text: page.amend ? qsTr("Amend the Last Commit") : qsTr("Commit to “%1”").arg(repository.branch)
         informativeText: (commitPrompt.all ? qsTr("Every change to tracked files.") : (repository.stagedCount === 1 ? qsTr("1 staged file.") : qsTr("%1 staged files.").arg(repository.stagedCount))) + " " + qsTr("The first line is the summary; ⌘↩ commits.")
         buttons: [page.amend ? qsTr("Amend") : qsTr("Commit"), qsTr("Cancel")]
@@ -275,6 +298,12 @@ Item {
             forceRemoveQuestion.path = path;
             Qt.callLater(forceRemoveQuestion.open);
         }
+        onMergedIntoBase: path => {
+            removeWorktreeQuestion.path = path;
+            removeWorktreeQuestion.branch = worktreeModel.branchOf(path);
+            removeWorktreeQuestion.merged = true;
+            Qt.callLater(removeWorktreeQuestion.open);
+        }
         onConflictsIn: path => {
             conflictsQuestion.path = path;
             Qt.callLater(conflictsQuestion.open);
@@ -378,15 +407,23 @@ Item {
         id: removeWorktreeQuestion
 
         property string path
+        property string branch
+        // Asked after Merge into Base.
+        property bool merged
 
         window: page.Window.window
         style: Alert.Warning
-        text: qsTr("Remove the worktree “%1”?").arg(removeWorktreeQuestion.path.split("/").pop())
-        informativeText: qsTr("Its folder is deleted; its branch stays.")
-        buttons: [qsTr("Remove"), qsTr("Cancel")]
+        text: removeWorktreeQuestion.merged ? qsTr("Merged. Remove the worktree “%1”?").arg(removeWorktreeQuestion.path.split("/").pop()) : qsTr("Remove the worktree “%1”?").arg(removeWorktreeQuestion.path.split("/").pop())
+
+        informativeText: removeWorktreeQuestion.branch !== "" ? qsTr("Its folder is deleted; its branch “%1” stays, or goes too when merged.").arg(removeWorktreeQuestion.branch) : qsTr("Its folder is deleted.")
+        buttons: removeWorktreeQuestion.branch !== "" ? [qsTr("Remove"), qsTr("Remove with Its Branch"), qsTr("Cancel")] : [qsTr("Remove"), qsTr("Cancel")]
         onFinished: button => {
-            if (button === 0)
-                worktreeModel.remove(removeWorktreeQuestion.path, false);
+            removeWorktreeQuestion.merged = false;
+            const withBranch = removeWorktreeQuestion.branch !== "" && button === 1;
+            if (button === 0 || withBranch) {
+                forceRemoveQuestion.withBranch = withBranch;
+                worktreeModel.remove(removeWorktreeQuestion.path, false, withBranch);
+            }
         }
     }
 
@@ -394,6 +431,8 @@ Item {
         id: forceRemoveQuestion
 
         property string path
+        // Remove with Its Branch was asked.
+        property bool withBranch
 
         window: page.Window.window
         style: Alert.Warning
@@ -402,7 +441,7 @@ Item {
         buttons: [qsTr("Remove Anyway"), qsTr("Cancel")]
         onFinished: button => {
             if (button === 0)
-                worktreeModel.remove(forceRemoveQuestion.path, true);
+                worktreeModel.remove(forceRemoveQuestion.path, true, forceRemoveQuestion.withBranch);
         }
     }
 
@@ -660,8 +699,10 @@ Item {
                         movePrompt.value = path;
                         Qt.callLater(movePrompt.open);
                     }
-                    onRemoveAsked: path => {
+                    onRemoveAsked: (path, branch) => {
+                        removeWorktreeQuestion.merged = false;
                         removeWorktreeQuestion.path = path;
+                        removeWorktreeQuestion.branch = branch;
                         Qt.callLater(removeWorktreeQuestion.open);
                     }
                     onBaseAsked: (path, branch, base) => {
@@ -751,6 +792,8 @@ Item {
                         onClicked: {
                             if (row.staged)
                                 repository.unstage(repository.pathsIn(row.group));
+                            else if (row.group === 0)
+                                repository.markResolved(repository.pathsIn(row.group));
                             else
                                 repository.stage(repository.pathsIn(row.group));
                         }
@@ -859,6 +902,8 @@ Item {
                         onClicked: {
                             if (row.staged)
                                 repository.unstage([row.path]);
+                            else if (row.group === 0 && !row.deletion)
+                                repository.markResolved([row.path]);
                             else
                                 repository.stage([row.path]);
                         }

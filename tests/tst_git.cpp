@@ -34,6 +34,13 @@ private slots:
     void readsTheOperation();
     void resolvesConflicts();
     void readsTheStashes();
+    void readsWhereLinesCameFrom();
+    void linksLinesOnTheirSite();
+    void findsTheHunkOfALine();
+    void stagesSelectedLines();
+    void tellsConflictSides();
+    void filtersHistoryByPath();
+    void readsGitsVersion();
 };
 
 namespace
@@ -500,6 +507,145 @@ void TestGit::readsTheStashes()
     QCOMPARE(stashes.at(1).branch, u"main"_s);
     QCOMPARE(stashes.at(1).message, u"Fix the build"_s);
     QVERIFY(stashesOf("").isEmpty());
+}
+
+void TestGit::readsWhereLinesCameFrom()
+{
+    const std::optional<Blame> blame{parseBlame(porcelain)};
+    QVERIFY(blame.has_value());
+    QCOMPARE(blame->commits.at(0).path, u"src/parser.cpp"_s);
+    // Line 3 was its commit's line 5.
+    QCOMPARE(blame->runs.at(1).origin, 4);
+    QCOMPARE(blame->runs.at(2).origin, 2);
+    // Ann's lines 1-2 then 4 (her 3): not one run, as they do not follow.
+    const std::optional<Blame> apart{parseBlame("1111111111111111111111111111111111111111 1 1 2\n"
+                                                "author Ann\n"
+                                                "filename a\n"
+                                                "\tx\n"
+                                                "1111111111111111111111111111111111111111 5 2\n"
+                                                "\ty\n")};
+    QVERIFY(apart.has_value());
+    QCOMPARE(apart->runs.size(), 2);
+    // The gutter's blocks join them again.
+    const QList<BlameRun> joined{joinedRuns(apart->runs)};
+    QCOMPARE(joined.size(), 1);
+    QCOMPARE(joined.front().count, 2);
+}
+
+void TestGit::linksLinesOnTheirSite()
+{
+    const QString hash{u"abc123"_s};
+    QCOMPARE(
+        lineLink(u"git@github.com:rask-project/kode.git"_s, hash, u"src/a b.cpp"_s, 9),
+        u"https://github.com/rask-project/kode/blob/abc123/src/a%20b.cpp#L10"_s
+    );
+    QCOMPARE(
+        lineLink(u"https://gitlab.com/group/repo.git"_s, hash, u"x.cpp"_s, 0),
+        u"https://gitlab.com/group/repo/-/blob/abc123/x.cpp#L1"_s
+    );
+    QCOMPARE(
+        lineLink(u"git@bitbucket.org:team/repo.git"_s, hash, u"x.cpp"_s, 4),
+        u"https://bitbucket.org/team/repo/src/abc123/x.cpp#lines-5"_s
+    );
+    QVERIFY(lineLink(u"git@example.com:a/b.git"_s, hash, u"x"_s, 0).isEmpty());
+}
+
+void TestGit::findsTheHunkOfALine()
+{
+    const QByteArray patch{"diff --git a/x b/x\n"
+                           "--- a/x\n"
+                           "+++ b/x\n"
+                           "@@ -2 +2 @@ int f()\n"
+                           "-    return 1;\n"
+                           "+    return 2;\n"
+                           "@@ -9,0 +10,2 @@\n"
+                           "+// one\n"
+                           "+// two\n"};
+    QCOMPARE(hunkAround(patch, 1), u"-    return 1;\n+    return 2;"_s);
+    QCOMPARE(hunkAround(patch, 10), u"+// one\n+// two"_s);
+    QVERIFY(hunkAround(patch, 4).isEmpty());
+    QCOMPARE(hunkAround(patch, 9, 1), u"+// one"_s);
+    QCOMPARE(hunkAround(patch, 10, 1), u"+// two"_s);
+    // A file the commit added: the lines around the one asked, not its start.
+    QByteArray added{"@@ -0,0 +1,40 @@\n"};
+    for (qint32 index{1}; index <= 40; ++index) {
+        added += "+line " + QByteArray::number(index) + "\n";
+    }
+    QCOMPARE(hunkAround(added, 19, 3), u"+line 19\n+line 20\n+line 21"_s);
+    QCOMPARE(hunkAround(added, 0, 2), u"+line 1\n+line 2"_s);
+    QCOMPARE(hunkAround(added, 39, 2), u"+line 39\n+line 40"_s);
+}
+
+void TestGit::stagesSelectedLines()
+{
+    const QStringList base{linesOf(u"a\nb\nc\nd\ne\n"_s)};
+    // b changed, a line added after d, e removed.
+    const QStringList lines{linesOf(u"a\nB\nc\nd\nnew\n"_s)};
+    const QList<Hunk> hunks{
+        {.before = 1, .beforeCount = 1, .after = 1, .afterCount = 1},
+        {.before = 4, .beforeCount = 1, .after = 4, .afterCount = 1},
+    };
+    // Only B.
+    QCOMPARE(stagedText(base, lines, hunks, 1, 1), u"a\nB\nc\nd\ne\n"_s);
+    // Only the second change: "new" replaces "e".
+    QCOMPARE(stagedText(base, lines, hunks, 4, 4), u"a\nb\nc\nd\nnew\n"_s);
+    // All of it: the document's text.
+    QCOMPARE(stagedText(base, lines, hunks, 0, 4), lines.join(QString{}));
+    // Nothing selected: the index's.
+    QCOMPARE(stagedText(base, lines, hunks, 2, 3), base.join(QString{}));
+
+    // Two lines became three: the first two pair, the third is added.
+    const QStringList grown{linesOf(u"a\nX\nY\nZ\nd\ne\n"_s)};
+    const QList<Hunk> growth{{.before = 1, .beforeCount = 2, .after = 1, .afterCount = 3}};
+    QCOMPARE(stagedText(base, grown, growth, 2, 2), u"a\nb\nY\nd\ne\n"_s);
+    QCOMPARE(stagedText(base, grown, growth, 3, 3), u"a\nb\nc\nZ\nd\ne\n"_s);
+
+    // Lines removed: staged when their mark's line is selected.
+    const QStringList shrunk{linesOf(u"a\nd\ne\n"_s)};
+    const QList<Hunk> removal{{.before = 1, .beforeCount = 2, .after = 1, .afterCount = 0}};
+    QCOMPARE(stagedText(base, shrunk, removal, 1, 1), shrunk.join(QString{}));
+    QCOMPARE(stagedText(base, shrunk, removal, 0, 0), base.join(QString{}));
+
+    // A last line without its newline, then more.
+    QCOMPARE(
+        stagedText(
+            linesOf(u"a"_s),
+            linesOf(u"a\nb"_s),
+            {{.before = 0, .beforeCount = 1, .after = 0, .afterCount = 2}},
+            1,
+            1
+        ),
+        u"a\nb"_s
+    );
+}
+
+void TestGit::tellsConflictSides()
+{
+    const QString text{u"x\n<<<<<<< HEAD\nmine\n||||||| base\nold\n=======\ntheirs\n>>>>>>> feature\ny\n"_s};
+    const QList<Conflict> conflicts{conflictsIn(text)};
+    QCOMPARE(conflicts.size(), 1);
+    const ConflictSides sides{sidesOf(text, conflicts.front())};
+    QCOMPARE(sides.current, u"mine\n"_s);
+    QCOMPARE(sides.incoming, u"theirs\n"_s);
+}
+
+void TestGit::filtersHistoryByPath()
+{
+    const QStringList byPath{logArguments({.path = {}, .filter = u"/src/editor"_s})};
+    QVERIFY(byPath.endsWith(u":(top)src/editor"_s));
+    QVERIFY(!byPath.join(u' ').contains(u"--grep"_s));
+    // A file's history keeps its own path: the filter is a message there.
+    const QStringList inFile{logArguments({.path = u"a.cpp"_s, .filter = u"/x"_s})};
+    QVERIFY(inFile.contains(u"--grep=/x"_s));
+    QVERIFY(!inFile.join(u' ').contains(u":(top)"_s));
+}
+
+void TestGit::readsGitsVersion()
+{
+    QCOMPARE(gitVersionOf("git version 2.39.3 (Apple Git-146)\n"), QVersionNumber(2, 39, 3));
+    QCOMPARE(gitVersionOf("git version 2.20.1\n"), QVersionNumber(2, 20, 1));
+    QVERIFY(gitVersionOf("git version 2.20.1").normalized() < leastGit);
+    QVERIFY(gitVersionOf("bash: git: command not found").isNull());
 }
 
 QTEST_GUILESS_MAIN(TestGit)

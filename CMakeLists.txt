@@ -41,6 +41,7 @@ kode_add_plugin(kodeplugin_git
         src/OutputLog.h src/OutputLog.cpp
         src/Options.h src/Options.cpp
         src/MergeEditor.h src/MergeEditor.cpp
+        src/Decorations.h src/Decorations.cpp
 )
 target_link_libraries(kodeplugin_git PRIVATE git_core)
 

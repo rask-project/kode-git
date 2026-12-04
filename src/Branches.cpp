@@ -20,6 +20,11 @@ namespace
 
 Branches::Branches(QObject *parent) : QAbstractListModel{parent}
 {
+    connect(&Remotes::shared(), &Remotes::failed, this, [this](const QObject *requester, const QString &message) {
+        if (requester == this) {
+            emit failed(message);
+        }
+    });
     m_refresh.setSingleShot(true);
     m_refresh.setInterval(100);
     connect(&m_refresh, &QTimer::timeout, this, &Branches::read);
@@ -391,6 +396,62 @@ void Branches::setUpstream(const QString &name, const QString &upstream)
     run(trimmed.isEmpty()
             ? QStringList{QStringLiteral("branch"), QStringLiteral("--unset-upstream"), name}
             : QStringList{QStringLiteral("branch"), QStringLiteral("--set-upstream-to=") + trimmed, name});
+}
+
+const BranchRef *Branches::localBranch(const QString &name) const
+{
+    const auto found{std::ranges::find_if(m_branches, [&name](const BranchRef &branch) {
+        return !branch.remote() && branch.name == name;
+    })};
+    return found != m_branches.end() ? &*found : nullptr;
+}
+
+void Branches::runRemote(const QString &name, Remotes::Action action)
+{
+    const BranchRef *const branch{localBranch(name)};
+    if (branch == nullptr) {
+        return;
+    }
+    // Checked out here or in another worktree (where git will not fetch into it): as there.
+    if (branch->current() || !branch->worktree.isEmpty()) {
+        QUrl root{m_root};
+        if (!branch->current()) {
+            root.setPath(branch->worktree);
+        }
+        Remotes::shared().run(
+            this,
+            root,
+            {.name = branch->name,
+             .ahead = branch->ahead,
+             .behind = branch->behind,
+             .flags = branch->upstream.isEmpty() ? 0U : Branch::HasUpstream},
+            action
+        );
+        return;
+    }
+    Remotes::shared().runBranch(this, m_root, branch->name, branch->upstream, action);
+}
+
+void Branches::pull(const QString &name)
+{
+    runRemote(name, Remotes::Action::Pull);
+}
+
+void Branches::push(const QString &name)
+{
+    runRemote(name, Remotes::Action::Push);
+}
+
+void Branches::openWorktree(const QString &name) const
+{
+    const BranchRef *const branch{localBranch(name)};
+    sdk::Workspace *const workspace{sdk::Workspace::shared()};
+    if (branch == nullptr || branch->worktree.isEmpty() || workspace == nullptr) {
+        return;
+    }
+    QUrl folder{m_root};
+    folder.setPath(branch->worktree);
+    workspace->openFolder(folder);
 }
 
 void Branches::remove(const QString &name, bool force)

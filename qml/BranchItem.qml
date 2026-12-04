@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 
+import Rask.Controls
 import Rask.Dialogs
 import Rask.Platform
 
@@ -15,6 +16,8 @@ import KodePlugins.Git
 // branch (the commit when detached), a dot while the work tree has changes,
 // ahead and behind its upstream; a click: the branch menu (BranchMenu).
 // A merge, rebase… stopped midway: its badge, a click on it Continue, Skip, Abort.
+// The document in view's conflicts left (a click: the next one); a git older
+// than the plugin needs, told.
 Row {
     id: item
 
@@ -168,6 +171,37 @@ Row {
         font.pixelSize: 11
     }
 
+    // The document in view's conflicts left.
+    readonly property Conflicts conflicts: (item.Plugin.service as Service)?.conflicts ?? null
+
+    Label {
+        visible: (item.conflicts?.count ?? 0) > 0
+        anchors.verticalCenter: parent.verticalCenter
+        leftPadding: 4
+        text: item.conflicts?.count === 1 ? qsTr("1 conflict") : qsTr("%1 conflicts").arg(item.conflicts?.count ?? 0)
+        color: "#e5534b"
+        font.pixelSize: 11
+
+        TapHandler {
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: item.conflicts?.next()
+        }
+    }
+
+    // Older than switch, restore, status --porcelain=v2 and blame --contents.
+    IconImage {
+        visible: branch.oldGit !== ""
+        anchors.verticalCenter: parent.verticalCenter
+        name: "exclamationmark.triangle.fill"
+        sourceSize.width: 12
+        sourceSize.height: 12
+        color: "#e0903a"
+
+        HelpTag {
+            text: qsTr("Git %1 is older than the plugin needs (2.25): some commands fail.").arg(branch.oldGit)
+        }
+    }
+
     // A merge, rebase… stopped midway.
     RepositoryState {
         id: operationState
@@ -200,11 +234,18 @@ Row {
                 enabled: !operationState.busy
                 onTriggered: operationState.continueOperation()
             }
-            MenuItem {
-                text: qsTr("Skip")
-                visible: operationState.canSkip
-                enabled: !operationState.busy
-                onTriggered: operationState.skip()
+            // A rebase's or cherry-pick's only: a native menu ignores an item's visible.
+            Instantiator {
+                model: operationState.canSkip ? 1 : 0
+
+                delegate: MenuItem {
+                    text: qsTr("Skip")
+                    enabled: !operationState.busy
+                    onTriggered: operationState.skip()
+                }
+
+                onObjectAdded: (index, object) => operationMenu.insertItem(1, object)
+                onObjectRemoved: (index, object) => operationMenu.removeItem(object)
             }
             MenuSeparator {}
             MenuItem {

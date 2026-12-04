@@ -15,8 +15,8 @@ namespace kode::plugins::git
 // The Git page's History section (docs/GIT.md, "History"): the
 // repository's commits, the file in view's (followed through renames) or
 // some of its lines' (`log -L`), a page at a time while `active`, filtered
-// by message or "@author"; one commit opened at a time (its message and
-// files); a commit's actions.
+// by message, "@author" or "/path" (the repository's); one commit opened at
+// a time (its message and files); a commit's actions.
 class History : public QAbstractListModel
 {
     Q_OBJECT
@@ -94,6 +94,8 @@ public:
     // The file shown at `hash` against its document (or the file on disk).
     Q_INVOKABLE void compareWithCurrent(const QString &hash);
     Q_INVOKABLE void copyHash(const QString &hash) const;
+    // Its page on GitHub, GitLab or Bitbucket (the origin remote's); empty: none.
+    Q_INVOKABLE [[nodiscard]] QString webLink(const QString &hash) const;
     Q_INVOKABLE void revertCommit(const QString &hash);
     Q_INVOKABLE void cherryPick(const QString &hash);
     // HEAD detached at `hash`.
@@ -124,6 +126,8 @@ private:
     QString m_filter;
     QString m_path;
     QString m_openHash;
+    // The origin remote's URL, read with the root.
+    QString m_remote;
     QString m_message;
     QList<CommitRef> m_commits;
     QList<ChangedFile> m_files;

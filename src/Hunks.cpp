@@ -22,7 +22,62 @@ void appendLines(QByteArray &patch, char sign, const QStringList &lines, qint64 
     }
 }
 
+// A line after the text so far, which then ends its last line if it did not.
+void appendLine(QString &text, const QString &line)
+{
+    if (!text.isEmpty() && !text.endsWith(u'\n')) {
+        text.append(u'\n');
+    }
+    text.append(line);
+}
+
+// Lines of `hunk` as staged: each of the document's selected, else the index's it pairs with.
+void appendStaged(
+    QString &text,
+    const QStringList &base,
+    const QStringList &lines,
+    const Hunk &hunk,
+    qint64 first,
+    qint64 last
+)
+{
+    const auto selected{[first, last](qint64 line) { return line >= first && line <= last; }};
+    if (hunk.afterCount == 0) {
+        if (!selected(markedLine(hunk, lines.size()))) {
+            std::ranges::for_each(base.sliced(hunk.before, hunk.beforeCount), [&text](const QString &line) {
+                appendLine(text, line);
+            });
+        }
+        return;
+    }
+    const bool whole{selected(hunk.after) && selected(hunk.after + hunk.afterCount - 1)};
+    for (qint64 index{0}; index < std::max(hunk.beforeCount, hunk.afterCount); ++index) {
+        const bool added{index < hunk.afterCount && selected(hunk.after + index)};
+        if (added) {
+            appendLine(text, lines.at(hunk.after + index));
+        } else if (index < hunk.beforeCount && (index < hunk.afterCount || !whole)) {
+            appendLine(text, base.at(hunk.before + index));
+        }
+    }
+}
+
 } // namespace
+
+QString
+stagedText(const QStringList &base, const QStringList &lines, const QList<Hunk> &hunks, qint64 first, qint64 last)
+{
+    QString text;
+    qint64 at{0};
+    for (const Hunk &hunk : hunks) {
+        std::ranges::for_each(base.sliced(at, hunk.before - at), [&text](const QString &line) {
+            appendLine(text, line);
+        });
+        appendStaged(text, base, lines, hunk, first, last);
+        at = hunk.before + hunk.beforeCount;
+    }
+    std::ranges::for_each(base.sliced(at), [&text](const QString &line) { appendLine(text, line); });
+    return text;
+}
 
 QStringList linesOf(const QString &text)
 {

@@ -178,4 +178,14 @@ Look lookOf(FileState::Kind kind)
     return {};
 }
 
+QVersionNumber gitVersionOf(QByteArrayView output)
+{
+    constexpr QByteArrayView prefix{"git version "};
+    const QByteArrayView text{output.trimmed()};
+    if (!text.startsWith(prefix)) {
+        return {};
+    }
+    return QVersionNumber::fromString(QString::fromLatin1(text.sliced(prefix.size())));
+}
+
 } // namespace kode::plugins::git

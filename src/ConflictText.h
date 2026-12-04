@@ -37,9 +37,17 @@ struct Resolution {
     QString text;
 };
 
+// A block's two sides' text, without the markers.
+struct ConflictSides {
+    QString current;
+    QString incoming;
+};
+
 // Lines end with '\n'; a block missing a marker is not one.
 [[nodiscard]] QList<Conflict> conflictsIn(QStringView text);
 // The block replaced by one side (both: current then incoming).
 [[nodiscard]] Resolution resolve(QStringView text, const Conflict &conflict, ConflictSide side);
+
+[[nodiscard]] ConflictSides sidesOf(QStringView text, const Conflict &conflict);
 
 } // namespace kode::plugins::git

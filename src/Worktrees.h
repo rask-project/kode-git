@@ -82,8 +82,9 @@ public:
     // by a new local branch); `open`: in a new window once made.
     Q_INVOKABLE void add(bool newBranch, const QString &name, const QString &folder, const QString &start, bool open);
     // Its windows and documents closed first (Workspace.closeFolder(): a
-    // document kept stops it); with changes and not `force`d: dirty(path).
-    Q_INVOKABLE void remove(const QString &path, bool force);
+    // document kept stops it); with changes and not `force`d: dirty(path);
+    // `withBranch`: its branch deleted after it (`-d`: refused unless merged).
+    Q_INVOKABLE void remove(const QString &path, bool force, bool withBranch);
     // Its branch with its upstream, as Remotes does for the window's
     // repository: pull then push; each alone; without an upstream, Push
     // publishes it.
@@ -106,12 +107,17 @@ public:
     Q_INVOKABLE void repair();
     // Its base merged (or rebased onto: Options' updateByRebase) into its branch; conflicts there: conflictsIn(path).
     Q_INVOKABLE void updateFromBase(const QString &path);
-    // Its branch merged into its base, where the base is checked out.
-    Q_INVOKABLE void mergeIntoBase(const QString &path);
+    // Its branch merged into its base, where the base is checked out;
+    // `squash`: as one commit there (git's squash message).
+    Q_INVOKABLE void mergeIntoBase(const QString &path, bool squash);
     // `base` kept as its branch's base (git's config: the terminal and other worktrees see it).
     Q_INVOKABLE void setBase(const QString &path, const QString &base);
     Q_INVOKABLE void reveal(const QString &path) const;
     Q_INVOKABLE void copyPath(const QString &path) const;
+    // The branch checked out in the worktree at `path`; empty: none.
+    Q_INVOKABLE [[nodiscard]] QString branchOf(const QString &path) const;
+    // A terminal there (Konsoll, else Terminal); on this Mac only.
+    Q_INVOKABLE void openTerminal(const QString &path) const;
 
 signals:
     void rootChanged();
@@ -124,6 +130,8 @@ signals:
     void syncedAll(const QString &summary);
     // A merge or rebase stopped on conflicts in the worktree at `path`: resolved there.
     void conflictsIn(const QString &path);
+    // Its branch merged into its base: the worktree at `path` may go.
+    void mergedIntoBase(const QString &path);
 
 private:
     struct Row {
@@ -133,7 +141,7 @@ private:
 
     void read();
     void readBases();
-    void removeNow(const QString &path, bool force);
+    void removeNow(const QString &path, bool force, const QString &branch);
     void runRemote(const QString &path, Remotes::Action action);
     void activityChanged(const QUrl &root);
     void syncNext();
@@ -144,8 +152,12 @@ private:
     [[nodiscard]] QUrl urlOf(const QString &path) const;
     [[nodiscard]] QString baseOf(const Row &row) const;
     [[nodiscard]] const Row *rowAt(const QString &path) const;
-    // `arguments` run in the worktree at `path`; conflicts: conflictsIn(path).
-    void runIn(const QString &path, const QStringList &arguments);
+    // `arguments` run in the worktree at `path`; conflicts: conflictsIn(path);
+    // done well and `merged` given: mergedIntoBase(merged).
+    void runIn(const QString &path, const QStringList &arguments, const QString &merged = {});
+    // Update from Base's steps: `base` fast-forwarded to `remote`'s `ref`, then merged (or rebased onto) in `path`.
+    void fastForwardBase(const QString &path, const QString &base, const QString &remote, const QString &ref);
+    void mergeBase(const QString &path, const QString &base);
 
     Git m_git;
     QTimer m_refresh;
@@ -162,8 +174,9 @@ private:
     QStringList m_synced;
     QStringList m_syncSkipped;
     QStringList m_syncFailed;
-    // The worktree waiting for its windows to close.
+    // The worktree waiting for its windows to close, and its branch to delete after it.
     QString m_removing;
+    QString m_removingBranch;
     quint32 m_reading{0U};
     // The rows' status reads drop for an older list.
     quint32 m_generation{0U};

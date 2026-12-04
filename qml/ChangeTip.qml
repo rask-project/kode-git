@@ -4,13 +4,15 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
+import Rask.Controls
 import Rask.Platform
 
 import KodePlugins.Git
 
 // A changed line's mark, clicked (docs/GIT.md, section 4): what the change
 // replaced in the index, and Revert (the index's lines back) or Stage (this
-// change alone into the index). Kode makes it with the mark's line.
+// change alone into the index); Previous and Next show the other changes
+// here, the caret taken to each. Kode makes it with the mark's line.
 ColumnLayout {
     id: tip
 
@@ -21,6 +23,15 @@ ColumnLayout {
     readonly property var change: tip.changes?.changeAt(tip.line) ?? ({})
     // What was done: "reverted", "staged", or a failure's message.
     property string done
+
+    function step(by: int) {
+        const line = tip.changes.changeLine(tip.line, by);
+        if (line < 0)
+            return;
+        tip.line = line;
+        tip.done = "";
+        tip.changes.goTo(line);
+    }
 
     width: 460
     spacing: 8
@@ -51,6 +62,28 @@ ColumnLayout {
             text: qsTr("%1 of %2").arg(tip.change.index).arg(tip.change.total)
             color: SystemColors.secondaryLabel
             font.pixelSize: 11
+        }
+
+        BarButton {
+            implicitWidth: 20
+            implicitHeight: 20
+            enabled: (tip.change.total ?? 0) > 1
+            icon.name: "chevron.up"
+            icon.width: 11
+            icon.height: 11
+            toolTip: qsTr("Previous Change")
+            onClicked: tip.step(-1)
+        }
+
+        BarButton {
+            implicitWidth: 20
+            implicitHeight: 20
+            enabled: (tip.change.total ?? 0) > 1
+            icon.name: "chevron.down"
+            icon.width: 11
+            icon.height: 11
+            toolTip: qsTr("Next Change")
+            onClicked: tip.step(1)
         }
     }
 

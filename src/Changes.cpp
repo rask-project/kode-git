@@ -1,5 +1,6 @@
 #include "Changes.h"
 
+#include "Decorations.h"
 #include "Events.h"
 
 #include <Kode/Sdk/Diff.h>
@@ -225,7 +226,7 @@ void Changes::show(const Entry &entry) const
             marks.append({.line = mark.line, .count = mark.count, .kind = mark.kind});
         }
     }
-    entry.document->setMarks(marks, m_tip);
+    Decorations::shared().setMarks(entry.document, Decorations::Source::Changes, marks, m_tip);
 }
 
 QVariantMap Changes::changeAt(qint64 line) const
@@ -380,9 +381,36 @@ void Changes::stageFile()
     if (document == nullptr || document->url().isEmpty()) {
         return;
     }
-    const QUrl folder{folderOf(*document)};
-    const QString name{document->url().fileName()};
-    const QByteArray text{document->text().toUtf8()};
+    writeIndex(folderOf(*document), document->url().fileName(), document->text().toUtf8());
+}
+
+void Changes::stageSelection()
+{
+    const sdk::Workspace *const workspace{sdk::Workspace::shared()};
+    const sdk::ViewRef *const view{workspace != nullptr ? workspace->activeView() : nullptr};
+    const sdk::DocumentRef *const document{view != nullptr ? view->document() : nullptr};
+    const Entry *const entry{entryOf(document)};
+    if (entry == nullptr || (entry->flags & Entry::Tracked) == 0U) {
+        emit failed(tr("The file is not in the index: stage the whole file."));
+        return;
+    }
+    const qint64 start{std::min(view->selectionStart(), view->selectionEnd())};
+    const qint64 end{std::max(view->selectionStart(), view->selectionEnd())};
+    const qint64 first{document->lineAt(start)};
+    qint64 last{document->lineAt(end)};
+    if (last > first && document->lineStart(last) == end) {
+        --last;
+    }
+    const QString text{stagedText(linesOf(entry->base), linesOf(document->text()), entry->hunks, first, last)};
+    if (text == entry->base) {
+        emit failed(tr("No change on the selected lines."));
+        return;
+    }
+    writeIndex(folderOf(*document), document->url().fileName(), text.toUtf8());
+}
+
+void Changes::writeIndex(const QUrl &folder, const QString &name, const QByteArray &text)
+{
     const auto fail{[this](const Git::Result &result) {
         emit failed(result.error.isEmpty() ? QString::fromUtf8(result.output).trimmed() : result.error.trimmed());
     }};
@@ -430,6 +458,31 @@ void Changes::stageFile()
             );
         }
     );
+}
+
+qint64 Changes::changeLine(qint64 line, qint32 step) const
+{
+    const Entry *const entry{activeEntry()};
+    if (entry == nullptr || entry->hunks.isEmpty()) {
+        return -1;
+    }
+    const qint64 lineCount{entry->document->lineCount()};
+    const qsizetype at{hunkAt(entry->hunks, line, lineCount)};
+    const qsizetype count{entry->hunks.size()};
+    const qsizetype index{(((std::max<qsizetype>(at, 0) + step) % count) + count) % count};
+    return markedLine(entry->hunks.at(index), lineCount);
+}
+
+void Changes::goTo(qint64 line) const
+{
+    const sdk::Workspace *const workspace{sdk::Workspace::shared()};
+    sdk::ViewRef *const view{workspace != nullptr ? workspace->activeView() : nullptr};
+    sdk::DocumentRef const *const document{view != nullptr ? view->document() : nullptr};
+    if (document == nullptr || line < 0 || line >= document->lineCount()) {
+        return;
+    }
+    const qint64 position{document->lineStart(line)};
+    view->select(position, position);
 }
 
 Changes::Entry *Changes::entryOf(const sdk::DocumentRef *document)

@@ -12,9 +12,9 @@ import KodePlugins.Git
 
 // The Git page's History section (docs/GIT.md, "History"): the
 // repository's commits, or the file in view's (the title's toggle), or
-// Line History's; a filter (message, "@author"); a click opens a commit
-// (its message and files: a file's click, its diff), a right click its
-// actions; Show More loads the next page.
+// Line History's; a filter (message, "@author", "/path" for the
+// repository's); a click opens a commit (its message and files: a file's
+// click, its diff), a right click its actions; Show More loads the next page.
 Column {
     id: section
 
@@ -79,7 +79,7 @@ Column {
             anchors.topMargin: 4
             anchors.bottomMargin: 4
             font.pixelSize: 12
-            placeholderText: qsTr("Message, or @author")
+            placeholderText: section.history.scope === History.Repository ? qsTr("Message, @author or /path") : qsTr("Message, or @author")
             onTextEdited: section.history.filter = text
         }
     }
@@ -314,6 +314,7 @@ Column {
                 id: commitMenu
 
                 readonly property bool aFile: section.history.scope !== History.Repository && section.history.path !== ""
+                readonly property string link: section.history.webLink(menuTarget.hash)
 
                 popupType: Popup.Native
                 onClosed: Qt.callLater(() => commitMenuLoader.active = false)
@@ -350,6 +351,26 @@ Column {
                 MenuItem {
                     text: qsTr("Revert Commit")
                     onTriggered: section.history.revertCommit(menuTarget.hash)
+                }
+                // On a forge only: a native menu ignores an item's visible.
+                Instantiator {
+                    model: commitMenu.link !== "" ? 1 : 0
+
+                    delegate: MenuSeparator {}
+
+                    onObjectAdded: (index, object) => commitMenu.addItem(object)
+                    onObjectRemoved: (index, object) => commitMenu.removeItem(object)
+                }
+                Instantiator {
+                    model: commitMenu.link !== "" ? 1 : 0
+
+                    delegate: MenuItem {
+                        text: qsTr("Open Commit on the Web")
+                        onTriggered: Qt.openUrlExternally(commitMenu.link)
+                    }
+
+                    onObjectAdded: (index, object) => commitMenu.addItem(object)
+                    onObjectRemoved: (index, object) => commitMenu.removeItem(object)
                 }
             }
         }

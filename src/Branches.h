@@ -3,6 +3,7 @@
 #include "Git.h"
 #include "Log.h"
 #include "Refs.h"
+#include "Remotes.h"
 
 #include <QAbstractListModel>
 #include <QTimer>
@@ -82,6 +83,13 @@ public:
     Q_INVOKABLE void rename(const QString &name, const QString &newName);
     // `upstream` ("origin/main") as `name`'s; empty: none.
     Q_INVOKABLE void setUpstream(const QString &name, const QString &upstream);
+    // A local branch with its upstream: the current one as the Git page's
+    // Pull and Push, another fetched into fast-forward or pushed; Push
+    // publishes one without an upstream.
+    Q_INVOKABLE void pull(const QString &name);
+    Q_INVOKABLE void push(const QString &name);
+    // The worktree `name` is checked out in, in its window (Kode's folder opening).
+    Q_INVOKABLE void openWorktree(const QString &name) const;
     // Not merged and not `force`d: notMerged(name) instead.
     Q_INVOKABLE void remove(const QString &name, bool force);
 
@@ -102,6 +110,8 @@ private:
     void run(const QStringList &arguments, const QString &unmerged = {}, const QString &switching = {});
     [[nodiscard]] QStringList switchArguments(const QString &name) const;
     [[nodiscard]] QUrl urlOf(const QString &path) const;
+    [[nodiscard]] const BranchRef *localBranch(const QString &name) const;
+    void runRemote(const QString &name, Remotes::Action action);
 
     Git m_git;
     QTimer m_refresh;

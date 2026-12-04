@@ -86,19 +86,26 @@ QList<Conflict> conflictsIn(QStringView text)
     return conflicts;
 }
 
-Resolution resolve(QStringView text, const Conflict &conflict, ConflictSide side)
+ConflictSides sidesOf(QStringView text, const Conflict &conflict)
 {
     const qint64 currentFrom{lineAfter(text, conflict.startAt)};
     const qint64 currentTo{conflict.baseAt >= 0 ? conflict.baseAt : conflict.separatorAt};
     const qint64 incomingFrom{lineAfter(text, conflict.separatorAt)};
-    const QStringView current{text.sliced(currentFrom, currentTo - currentFrom)};
-    const QStringView incoming{text.sliced(incomingFrom, conflict.endAt - incomingFrom)};
+    return {
+        .current = text.sliced(currentFrom, currentTo - currentFrom).toString(),
+        .incoming = text.sliced(incomingFrom, conflict.endAt - incomingFrom).toString(),
+    };
+}
+
+Resolution resolve(QStringView text, const Conflict &conflict, ConflictSide side)
+{
+    const ConflictSides sides{sidesOf(text, conflict)};
     QString kept;
     if (side != ConflictSide::Incoming) {
-        kept += current;
+        kept += sides.current;
     }
     if (side != ConflictSide::Current) {
-        kept += incoming;
+        kept += sides.incoming;
     }
     return {.position = conflict.startAt, .count = conflict.after - conflict.startAt, .text = kept};
 }

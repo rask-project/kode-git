@@ -36,6 +36,15 @@ public:
     // `action` on the repository at `root` on its branch `branch`; a failure
     // told to `requester` (failed()).
     void run(const QObject *requester, const QUrl &root, const Branch &branch, Action action);
+    // As run(), for `branch`, not the one checked out (Pull: fetched into it,
+    // fast-forward only; Push: to `upstream`, "origin/x"; published without one).
+    void runBranch(
+        const QObject *requester,
+        const QUrl &root,
+        const QString &branch,
+        const QString &upstream,
+        Action action
+    );
     // What runs on `root` ("Pushing…"); empty: nothing.
     [[nodiscard]] QString activity(const QUrl &root) const { return m_activity.value(root); }
 

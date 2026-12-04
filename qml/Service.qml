@@ -13,6 +13,8 @@ PluginService {
     id: service
 
     readonly property Blamer blamer: blames
+    // The active document's conflicts (the status bar counts them).
+    readonly property Conflicts conflicts: conflictBlocks
 
     function on(key: string): bool {
         const value = service.Plugin.setting(key);
@@ -89,23 +91,61 @@ PluginService {
         onTriggered: changed.stageFile()
     }
 
+    Command {
+        name: "git.stageSelectedLines"
+        onTriggered: changed.stageSelection()
+    }
+
     Conflicts {
-        id: conflicts
+        id: conflictBlocks
+
+        // The editor's right-click menu offers Accept while the caret is in a block.
+        onAtConflictChanged: service.Plugin.setContext("atConflict", atConflict ? "true" : "")
+    }
+
+    Command {
+        name: "git.acceptCurrentHere"
+        onTriggered: conflictBlocks.acceptCurrent()
+    }
+
+    Command {
+        name: "git.acceptIncomingHere"
+        onTriggered: conflictBlocks.acceptIncoming()
+    }
+
+    Command {
+        name: "git.acceptBothHere"
+        onTriggered: conflictBlocks.acceptBoth()
     }
 
     Command {
         name: "git.acceptCurrent"
-        onTriggered: conflicts.acceptCurrent()
+        onTriggered: conflictBlocks.acceptCurrent()
     }
 
     Command {
         name: "git.acceptIncoming"
-        onTriggered: conflicts.acceptIncoming()
+        onTriggered: conflictBlocks.acceptIncoming()
     }
 
     Command {
         name: "git.acceptBoth"
-        onTriggered: conflicts.acceptBoth()
+        onTriggered: conflictBlocks.acceptBoth()
+    }
+
+    Command {
+        name: "git.acceptAllCurrent"
+        onTriggered: conflictBlocks.acceptAllCurrent()
+    }
+
+    Command {
+        name: "git.acceptAllIncoming"
+        onTriggered: conflictBlocks.acceptAllIncoming()
+    }
+
+    Command {
+        name: "git.acceptAllBoth"
+        onTriggered: conflictBlocks.acceptAllBoth()
     }
 
     Command {
@@ -118,12 +158,12 @@ PluginService {
 
     Command {
         name: "git.nextConflict"
-        onTriggered: conflicts.next()
+        onTriggered: conflictBlocks.next()
     }
 
     Command {
         name: "git.previousConflict"
-        onTriggered: conflicts.previous()
+        onTriggered: conflictBlocks.previous()
     }
 
     Command {
@@ -182,7 +222,7 @@ PluginService {
         }
 
         function onFailed(message: string) {
-            failure.text = qsTr("Git: %1").arg(message === "" ? qsTr("the file could not be staged.") : message);
+            failure.text = qsTr("Git: %1").arg(message === "" ? qsTr("the change could not be staged.") : message);
             failureShown.restart();
         }
     }

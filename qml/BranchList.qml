@@ -13,9 +13,10 @@ import KodePlugins.Git
 // The Git page's Branches section (docs/GIT.md, "The Git page"): the local
 // branches, the current one first and checked, each against its upstream;
 // then the remotes' (shown by their title). A click switches to one; a
-// right click: Switch, Merge into Current, Rebase Current onto, Compare
-// with Current (the files that differ, under the title, each a click to its
-// diff), New Branch From…, Set Upstream…, Rename…, Delete….
+// right click: Switch (Open Its Worktree when checked out in another),
+// Merge into Current, Rebase Current onto, Compare with Current (the files
+// that differ, under the title, each a click to its diff), Pull, Push (or
+// Publish), New Branch From…, Set Upstream…, Rename…, Delete….
 Column {
     id: section
 
@@ -139,6 +140,8 @@ Column {
                 onTapped: {
                     if (row.isTitle)
                         section.branches.remotesShown = !section.branches.remotesShown;
+                    else if (row.worktree !== "" && !row.current)
+                        section.branches.openWorktree(row.name);
                     else if (!row.current)
                         section.branches.switchTo(row.name);
                 }
@@ -152,6 +155,7 @@ Column {
                     branchMenu.upstream = row.upstream;
                     branchMenu.remote = row.remote;
                     branchMenu.current = row.current;
+                    branchMenu.worktree = row.worktree;
                     branchMenu.popup();
                 }
             }
@@ -209,13 +213,21 @@ Column {
         property string upstream
         property bool remote
         property bool current
+        // Checked out in another worktree: opened there, not switched to.
+        property string worktree
+        readonly property bool elsewhere: branchMenu.worktree !== "" && !branchMenu.current
 
         popupType: Popup.Native
 
         MenuItem {
-            text: qsTr("Switch to “%1”").arg(branchMenu.name)
+            text: branchMenu.elsewhere ? qsTr("Open Its Worktree") : qsTr("Switch to “%1”").arg(branchMenu.name)
             enabled: !branchMenu.current
-            onTriggered: section.branches.switchTo(branchMenu.name)
+            onTriggered: {
+                if (branchMenu.elsewhere)
+                    section.branches.openWorktree(branchMenu.name);
+                else
+                    section.branches.switchTo(branchMenu.name);
+            }
         }
         MenuSeparator {}
         MenuItem {
@@ -232,6 +244,17 @@ Column {
             text: qsTr("Compare with Current")
             enabled: !branchMenu.current
             onTriggered: section.branches.compareWithCurrent(branchMenu.name)
+        }
+        MenuSeparator {}
+        MenuItem {
+            text: qsTr("Pull")
+            enabled: !branchMenu.remote && branchMenu.upstream !== ""
+            onTriggered: section.branches.pull(branchMenu.name)
+        }
+        MenuItem {
+            text: branchMenu.upstream !== "" ? qsTr("Push") : qsTr("Publish Branch")
+            enabled: !branchMenu.remote
+            onTriggered: section.branches.push(branchMenu.name)
         }
         MenuSeparator {}
         MenuItem {

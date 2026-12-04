@@ -1,5 +1,7 @@
 #include "Conflicts.h"
 
+#include "Decorations.h"
+#include "Events.h"
 #include "MergeEditor.h"
 #include "Options.h"
 
@@ -9,6 +11,7 @@
 #include <Kode/Sdk/Workspace.h>
 
 #include <algorithm>
+#include <iterator>
 #include <ranges>
 
 namespace kode::plugins::git
@@ -25,6 +28,21 @@ const QString incomingColor{QStringLiteral("#303b82f6")};
 
 // Larger documents are not scanned on each edit.
 constexpr qint64 mostLength{qint64{8} * 1024 * 1024};
+
+// Each block in the gutter and the minimap, its markers included.
+[[nodiscard]] QList<sdk::LineMark> marksOf(const QList<Conflict> &conflicts)
+{
+    QList<sdk::LineMark> marks;
+    marks.reserve(conflicts.size());
+    std::ranges::transform(conflicts, std::back_inserter(marks), [](const Conflict &conflict) {
+        return sdk::LineMark{
+            .line = conflict.start,
+            .count = conflict.end - conflict.start + 1,
+            .kind = sdk::LineMark::Conflict
+        };
+    });
+    return marks;
+}
 
 [[nodiscard]] QList<sdk::LineBand> bandsOf(const QList<Conflict> &conflicts)
 {
@@ -54,6 +72,8 @@ const QString currentKey{QStringLiteral("current")};
 const QString incomingKey{QStringLiteral("incoming")};
 const QString bothKey{QStringLiteral("both")};
 const QString mergeKey{QStringLiteral("merge")};
+const QString compareKey{QStringLiteral("compare")};
+const QString resolvedKey{QStringLiteral("resolved")};
 // Their buttons in the bands' hues.
 const QString currentButton{QStringLiteral("#36b45a")};
 const QString incomingButton{QStringLiteral("#3b82f6")};
@@ -76,9 +96,15 @@ const QString incomingButton{QStringLiteral("#3b82f6")};
              .line = conflict.start}
         );
         actions.append({.key = bothKey, .text = Conflicts::tr("Accept Both Changes"), .line = conflict.start});
+        actions.append({.key = compareKey, .text = Conflicts::tr("Compare Changes"), .line = conflict.start});
         actions.append({.key = mergeKey, .text = Conflicts::tr("Merge Editor"), .line = conflict.start});
     }
     return actions;
+}
+
+[[nodiscard]] QUrl folderOf(const QUrl &file)
+{
+    return file.adjusted(QUrl::RemoveFilename);
 }
 
 [[nodiscard]] sdk::ViewRef *activeView()
@@ -103,7 +129,9 @@ Conflicts::Conflicts(QObject *parent) : QObject{parent}
     connect(workspace, &sdk::Workspace::activeDocumentChanged, this, [this, workspace] {
         follow(workspace->activeDocument());
     });
+    connect(workspace, &sdk::Workspace::activeViewChanged, this, &Conflicts::followView);
     follow(workspace->activeDocument());
+    followView();
 }
 
 void Conflicts::follow(sdk::DocumentRef *document)
@@ -115,6 +143,7 @@ void Conflicts::follow(sdk::DocumentRef *document)
     disconnect(m_state);
     m_document = document;
     m_conflicts.clear();
+    m_resolvable &= AtConflict;
     emit countChanged();
     if (document == nullptr) {
         return;
@@ -123,6 +152,29 @@ void Conflicts::follow(sdk::DocumentRef *document)
     m_changed = connect(document, &sdk::DocumentRef::changed, &m_scanTimer, qOverload<>(&QTimer::start));
     m_state = connect(document, &sdk::DocumentRef::stateChanged, &m_scanTimer, qOverload<>(&QTimer::start));
     scan(true);
+}
+
+void Conflicts::followView()
+{
+    disconnect(m_selection);
+    if (sdk::ViewRef const *const view{activeView()}) {
+        m_selection = connect(view, &sdk::ViewRef::selectionChanged, this, &Conflicts::updateAt);
+    }
+    updateAt();
+}
+
+void Conflicts::updateAt()
+{
+    sdk::ViewRef const *const view{activeView()};
+    const qint64 caret{view != nullptr && view->document() == m_document ? view->cursorPosition() : -1};
+    const bool at{caret >= 0 && std::ranges::any_of(m_conflicts, [caret](const Conflict &conflict) {
+                      return caret >= conflict.startAt && caret < std::max(conflict.after, conflict.endAt + 1);
+                  })};
+    if (at == atConflict()) {
+        return;
+    }
+    m_resolvable = at ? (m_resolvable | AtConflict) : (m_resolvable & ~AtConflict);
+    emit atConflictChanged();
 }
 
 void Conflicts::scan(bool force)
@@ -134,13 +186,98 @@ void Conflicts::scan(bool force)
     const QString text{document->text()};
     QList<Conflict> conflicts{conflictsIn(text)};
     if (conflicts.isEmpty() && m_conflicts.isEmpty() && !force) {
+        // Loaded since it was followed: whether git waits for it, once.
+        if ((m_resolvable & Checked) == 0U) {
+            checkUnmerged();
+        }
         return;
     }
+    const bool resolvedNow{!m_conflicts.isEmpty() && conflicts.isEmpty()};
+    if (!conflicts.isEmpty()) {
+        m_seen.insert(document->url());
+    }
     m_conflicts = std::move(conflicts);
-    document->setBands(bandsOf(m_conflicts));
-    document->setActions(Options::shared().conflictActions() ? actionsOf(m_conflicts) : QList<sdk::LineAction>{});
-    connect(document, &sdk::DocumentRef::actionTriggered, this, &Conflicts::triggered, Qt::UniqueConnection);
+    Decorations::shared().setBands(document, Decorations::Source::Conflicts, bandsOf(m_conflicts));
+    Decorations::shared().setMarks(document, Decorations::Source::Conflicts, marksOf(m_conflicts));
+    decorate(document);
     emit countChanged();
+    updateAt();
+    // The last block gone, or a document followed again: whether git waits for it.
+    if (resolvedNow || (force && m_conflicts.isEmpty())) {
+        checkUnmerged();
+    }
+}
+
+void Conflicts::decorate(sdk::DocumentRef *document) const
+{
+    QList<sdk::LineAction> actions{
+        Options::shared().conflictActions() ? actionsOf(m_conflicts) : QList<sdk::LineAction>{}
+    };
+    if (m_conflicts.isEmpty() && (m_resolvable & Resolvable) != 0U) {
+        actions.append({.key = resolvedKey, .text = tr("Mark as Resolved"), .color = currentButton, .line = 0});
+    }
+    document->setActions(actions);
+    connect(document, &sdk::DocumentRef::actionTriggered, this, &Conflicts::triggered, Qt::UniqueConnection);
+}
+
+void Conflicts::checkUnmerged()
+{
+    sdk::DocumentRef *const document{m_document};
+    // Only a file seen with conflicts: no git run for every document shown.
+    if (document == nullptr || document->loading() || !m_seen.contains(document->url())) {
+        return;
+    }
+    m_resolvable |= Checked;
+    m_git.run(
+        folderOf(document->url()),
+        {QStringLiteral("ls-files"), QStringLiteral("--unmerged"), QStringLiteral("--"), document->url().fileName()},
+        {},
+        [this, document = QPointer{document}](const Git::Result &result) {
+            if (document == nullptr || document != m_document) {
+                return;
+            }
+            // "<mode> <object> <stage>\t<path>": both sides there (not one side's deletion: Keep or Delete).
+            const QString listed{QString::fromUtf8(result.output)};
+            const bool both{listed.contains(QStringLiteral(" 2\t")) && listed.contains(QStringLiteral(" 3\t"))};
+            const quint32 resolvable{result.ok() && both && m_conflicts.isEmpty() ? Resolvable : 0U};
+            if (resolvable == (m_resolvable & Resolvable)) {
+                return;
+            }
+            m_resolvable = (m_resolvable & AtConflict) | Checked | resolvable;
+            decorate(document);
+        }
+    );
+}
+
+void Conflicts::markResolved(sdk::DocumentRef *document)
+{
+    if (!document->modified()) {
+        stageResolved(document->url());
+        return;
+    }
+    const QUrl file{document->url()};
+    connect(document, &sdk::DocumentRef::saved, this, [this, file] { stageResolved(file); }, Qt::SingleShotConnection);
+    document->save();
+}
+
+void Conflicts::stageResolved(const QUrl &file)
+{
+    m_git.run(
+        folderOf(file),
+        {QStringLiteral("add"), QStringLiteral("--"), file.fileName()},
+        {},
+        [this, file](const Git::Result &result) {
+            emit Events::shared().indexChanged();
+            emit Events::shared().headChanged();
+            if (result.ok()) {
+                m_seen.remove(file);
+                m_resolvable &= ~Resolvable;
+                if (m_document != nullptr) {
+                    decorate(m_document);
+                }
+            }
+        }
+    );
 }
 
 void Conflicts::acceptCurrent()
@@ -183,6 +320,38 @@ void Conflicts::accept(ConflictSide side)
     scan();
 }
 
+void Conflicts::acceptAllCurrent()
+{
+    acceptAll(ConflictSide::Current);
+}
+
+void Conflicts::acceptAllIncoming()
+{
+    acceptAll(ConflictSide::Incoming);
+}
+
+void Conflicts::acceptAllBoth()
+{
+    acceptAll(ConflictSide::Both);
+}
+
+void Conflicts::acceptAll(ConflictSide side)
+{
+    sdk::DocumentRef *const document{m_document};
+    if (document == nullptr) {
+        return;
+    }
+    const QString text{document->text()};
+    QList<sdk::Edit> edits;
+    for (const Conflict &conflict : conflictsIn(text)) {
+        const Resolution resolution{resolve(text, conflict, side)};
+        edits.append({.position = resolution.position, .count = resolution.count, .text = resolution.text});
+    }
+    if (!edits.isEmpty()) {
+        document->applyEdits(edits, document->version());
+    }
+}
+
 void Conflicts::triggered(qint64 line, const QString &key)
 {
     // Any document with links, active or not.
@@ -194,10 +363,21 @@ void Conflicts::triggered(qint64 line, const QString &key)
         MergeEditor::shared().resolve(document->url());
         return;
     }
+    if (key == resolvedKey) {
+        markResolved(document);
+        return;
+    }
     const QString text{document->text()};
     const QList<Conflict> conflicts{conflictsIn(text)};
     const auto found{std::ranges::find(conflicts, line, &Conflict::start)};
     if (found == conflicts.end()) {
+        return;
+    }
+    if (key == compareKey) {
+        const ConflictSides sides{sidesOf(text, *found)};
+        if (sdk::Workspace *const workspace{sdk::Workspace::shared()}) {
+            workspace->compare(document->url(), sides.current, sides.incoming, {tr("Current"), tr("Incoming")});
+        }
         return;
     }
     const ConflictSide side{

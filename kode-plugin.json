@@ -5,29 +5,36 @@
   "description": "Who changed each line (blame), the changed lines in the gutter, the files' status in the tree, a Git page to stage and commit, branches, worktrees, stashes and history, comparisons, conflicts and a merge editor, the branch in the status bar.",
   "repository": "https://github.com/rask-project/kode-git",
   "license": "MIT",
-  "sdk": "1.6",
+  "sdk": "1.7",
   "module": "KodePlugins.Git",
   "icon": "arrow.triangle.branch",
   "service": "Service",
   "activation": {
     "folderContains": [".git"],
-    "commands": ["git.toggleFileBlame", "git.toggleLineBlame", "git.stageFile", "git.lineHistory", "git.compareWithHead", "git.compareWithIndex", "git.compareWith", "git.acceptCurrent", "git.acceptIncoming", "git.acceptBoth", "git.nextConflict", "git.previousConflict", "git.resolveInMergeEditor"]
+    "commands": ["git.toggleFileBlame", "git.toggleLineBlame", "git.stageFile", "git.stageSelectedLines", "git.lineHistory", "git.compareWithHead", "git.compareWithIndex", "git.compareWith", "git.acceptCurrent", "git.acceptIncoming", "git.acceptBoth", "git.acceptAllCurrent", "git.acceptAllIncoming", "git.acceptAllBoth", "git.nextConflict", "git.previousConflict", "git.resolveInMergeEditor"]
   },
   "contributes": {
     "commands": [
       { "id": "git.toggleFileBlame", "title": "Toggle File Blame", "icon": "person.text.rectangle", "menu": "View", "shortcut": "Ctrl+Alt+Meta+B" },
       { "id": "git.toggleLineBlame", "title": "Toggle Line Blame", "icon": "text.badge.person", "menu": "View" },
       { "id": "git.stageFile", "title": "Stage File", "icon": "plus.circle", "menu": "editor/context" },
+      { "id": "git.stageSelectedLines", "title": "Stage Selected Lines", "icon": "plus.square", "menu": "editor/context" },
       { "id": "git.lineHistory", "title": "Line History", "icon": "clock.arrow.circlepath", "menu": "editor/context" },
       { "id": "git.compareWithHead", "title": "Compare with HEAD", "icon": "rectangle.split.2x1", "menu": "editor/context" },
       { "id": "git.compareWithIndex", "title": "Compare with Index", "icon": "rectangle.split.2x1", "menu": "editor/context" },
       { "id": "git.compareWith", "title": "Compare With…", "icon": "rectangle.split.2x1", "menu": "editor/context" },
+      { "id": "git.acceptCurrentHere", "title": "Accept Current Change", "icon": "arrow.up.square", "menu": "editor/context", "when": "git.atConflict == true" },
+      { "id": "git.acceptIncomingHere", "title": "Accept Incoming Change", "icon": "arrow.down.square", "menu": "editor/context", "when": "git.atConflict == true" },
+      { "id": "git.acceptBothHere", "title": "Accept Both Changes", "icon": "arrow.up.arrow.down.square", "menu": "editor/context", "when": "git.atConflict == true" },
       { "id": "git.acceptCurrent", "title": "Accept Current Change", "icon": "arrow.up.square", "menu": "Edit" },
       { "id": "git.acceptIncoming", "title": "Accept Incoming Change", "icon": "arrow.down.square", "menu": "Edit" },
       { "id": "git.acceptBoth", "title": "Accept Both Changes", "icon": "arrow.up.arrow.down.square", "menu": "Edit" },
+      { "id": "git.acceptAllCurrent", "title": "Accept All Current Changes", "icon": "arrow.up.square.fill", "menu": "Edit" },
+      { "id": "git.acceptAllIncoming", "title": "Accept All Incoming Changes", "icon": "arrow.down.square.fill", "menu": "Edit" },
+      { "id": "git.acceptAllBoth", "title": "Accept All Both Changes", "icon": "arrow.up.arrow.down.square.fill", "menu": "Edit" },
       { "id": "git.resolveInMergeEditor", "title": "Resolve in Merge Editor", "icon": "arrow.triangle.merge", "menu": "Edit" },
-      { "id": "git.nextConflict", "title": "Next Conflict", "icon": "chevron.down", "menu": "Navigate" },
-      { "id": "git.previousConflict", "title": "Previous Conflict", "icon": "chevron.up", "menu": "Navigate" }
+      { "id": "git.nextConflict", "title": "Next Conflict", "icon": "chevron.down", "menu": "Navigate", "shortcut": "Alt+F8" },
+      { "id": "git.previousConflict", "title": "Previous Conflict", "icon": "chevron.up", "menu": "Navigate", "shortcut": "Alt+Shift+F8" }
     ],
     "sidebarPages": [
       { "component": "GitPage", "title": "Git", "icon": "arrow.triangle.branch", "folderContains": [".git"] }

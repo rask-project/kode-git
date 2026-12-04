@@ -57,13 +57,19 @@ QStringList logArguments(const LogQuery &query)
     if (query.skip > 0) {
         arguments.append(QStringLiteral("--skip=%1").arg(query.skip));
     }
-    if (const QString filter{query.filter.trimmed()}; !filter.isEmpty()) {
+    const QString filter{query.filter.trimmed()};
+    const bool byPath{filter.startsWith(u'/') && query.path.isEmpty()};
+    if (!filter.isEmpty() && !byPath) {
         const bool author{filter.startsWith(u'@')};
         arguments.append({
             QStringLiteral("--regexp-ignore-case"),
             QStringLiteral("--fixed-strings"),
             author ? QStringLiteral("--author=") + filter.sliced(1) : QStringLiteral("--grep=") + filter,
         });
+    }
+    if (byPath && filter.size() > 1) {
+        // From the root wherever git runs; globs as git takes them.
+        arguments.append({QStringLiteral("--"), QStringLiteral(":(top)") + filter.sliced(1)});
     }
     if (query.path.isEmpty()) {
         return arguments;
