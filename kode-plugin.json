@@ -2,7 +2,7 @@
   "id": "git",
   "name": "Git",
   "version": "0.1.0",
-  "description": "Who changed each line (blame, as GitLens), a Git page to stage and commit, the changed lines in the gutter, the files' status in the tree, the branch in the status bar, worktrees and the history.",
+  "description": "Who changed each line (blame), the changed lines in the gutter, the files' status in the tree, a Git page to stage and commit, branches, worktrees, stashes and history, comparisons, conflicts and a merge editor, the branch in the status bar.",
   "repository": "https://github.com/rask-project/kode-git",
   "license": "MIT",
   "sdk": "1.6",
