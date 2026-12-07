@@ -1,7 +1,7 @@
 {
   "id": "git",
   "name": "Git",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Who changed each line (blame), the changed lines in the gutter, the files' status in the tree, a Git page to stage and commit, branches, worktrees, stashes and history, comparisons, conflicts and a merge editor, the branch in the status bar.",
   "repository": "https://github.com/rask-project/kode-git",
   "license": "MIT",
