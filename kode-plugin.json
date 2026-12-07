@@ -11,7 +11,7 @@
   "service": "Service",
   "activation": {
     "folderContains": [".git"],
-    "commands": ["git.toggleFileBlame", "git.toggleLineBlame", "git.stageFile", "git.stageSelectedLines", "git.lineHistory", "git.compareWithHead", "git.compareWithIndex", "git.compareWith", "git.acceptCurrent", "git.acceptIncoming", "git.acceptBoth", "git.acceptAllCurrent", "git.acceptAllIncoming", "git.acceptAllBoth", "git.nextConflict", "git.previousConflict", "git.resolveInMergeEditor"]
+    "commands": ["git.toggleFileBlame", "git.toggleLineBlame", "git.stageFile", "git.stageSelectedLines", "git.lineHistory", "git.compareWithHead", "git.compareWithIndex", "git.compareWith", "git.nextConflict", "git.previousConflict", "git.resolveInMergeEditor"]
   },
   "contributes": {
     "commands": [
@@ -26,13 +26,7 @@
       { "id": "git.acceptCurrentHere", "title": "Accept Current Change", "icon": "arrow.up.square", "menu": "editor/context", "when": "git.atConflict == true" },
       { "id": "git.acceptIncomingHere", "title": "Accept Incoming Change", "icon": "arrow.down.square", "menu": "editor/context", "when": "git.atConflict == true" },
       { "id": "git.acceptBothHere", "title": "Accept Both Changes", "icon": "arrow.up.arrow.down.square", "menu": "editor/context", "when": "git.atConflict == true" },
-      { "id": "git.acceptCurrent", "title": "Accept Current Change", "icon": "arrow.up.square", "menu": "Edit" },
-      { "id": "git.acceptIncoming", "title": "Accept Incoming Change", "icon": "arrow.down.square", "menu": "Edit" },
-      { "id": "git.acceptBoth", "title": "Accept Both Changes", "icon": "arrow.up.arrow.down.square", "menu": "Edit" },
-      { "id": "git.acceptAllCurrent", "title": "Accept All Current Changes", "icon": "arrow.up.square.fill", "menu": "Edit" },
-      { "id": "git.acceptAllIncoming", "title": "Accept All Incoming Changes", "icon": "arrow.down.square.fill", "menu": "Edit" },
-      { "id": "git.acceptAllBoth", "title": "Accept All Both Changes", "icon": "arrow.up.arrow.down.square.fill", "menu": "Edit" },
-      { "id": "git.resolveInMergeEditor", "title": "Resolve in Merge Editor", "icon": "arrow.triangle.merge", "menu": "Edit" },
+      { "id": "git.resolveInMergeEditor", "title": "Resolve in Merge Editor", "icon": "arrow.triangle.merge", "menu": "Edit", "when": "git.resolvingConflicts == true" },
       { "id": "git.nextConflict", "title": "Next Conflict", "icon": "chevron.down", "menu": "Navigate", "shortcut": "Alt+F8" },
       { "id": "git.previousConflict", "title": "Previous Conflict", "icon": "chevron.up", "menu": "Navigate", "shortcut": "Alt+Shift+F8" }
     ],

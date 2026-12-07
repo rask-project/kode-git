@@ -129,7 +129,10 @@ publishes the zip and its SHA-256 on a GitHub Release.
   All in one undo step, Compare Changes, Mark as Resolved (once git still
   lists the file as unmerged: save, then `git add`), each block's
   `LineMark::Conflict`, `atConflict` (the caret in a block:
-  `Plugin.setContext()`, for the right-click menu's Accept commands);
+  `Plugin.setContext()`, for the right-click menu's Accept commands), and
+  `src/RepositoryState`'s operation as `resolvingConflicts` (a merge,
+  rebase, cherry-pick or revert under way: `Plugin.setContext()`, for Edit's
+  Resolve in Merge Editor);
   `src/Decorations` merges the bands (conflicts, the blame's selected
   commit) and the marks (conflicts, changes) of each source.
 - `src/BranchStatus`: a folder's branch and its files' states (`git status

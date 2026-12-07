@@ -103,6 +103,17 @@ PluginService {
         onAtConflictChanged: service.Plugin.setContext("atConflict", atConflict ? "true" : "")
     }
 
+    // What git stopped in the middle of: Edit's Resolve in Merge Editor shows while one that can
+    // leave conflicts (a merge, rebase, cherry-pick or revert) is under way.
+    RepositoryState {
+        id: state
+
+        root: Workspace.folder
+
+        onChanged:
+            service.Plugin.setContext("resolvingConflicts", operation !== RepositoryState.None ? "true" : "")
+    }
+
     Command {
         name: "git.acceptCurrentHere"
         onTriggered: conflictBlocks.acceptCurrent()
@@ -116,36 +127,6 @@ PluginService {
     Command {
         name: "git.acceptBothHere"
         onTriggered: conflictBlocks.acceptBoth()
-    }
-
-    Command {
-        name: "git.acceptCurrent"
-        onTriggered: conflictBlocks.acceptCurrent()
-    }
-
-    Command {
-        name: "git.acceptIncoming"
-        onTriggered: conflictBlocks.acceptIncoming()
-    }
-
-    Command {
-        name: "git.acceptBoth"
-        onTriggered: conflictBlocks.acceptBoth()
-    }
-
-    Command {
-        name: "git.acceptAllCurrent"
-        onTriggered: conflictBlocks.acceptAllCurrent()
-    }
-
-    Command {
-        name: "git.acceptAllIncoming"
-        onTriggered: conflictBlocks.acceptAllIncoming()
-    }
-
-    Command {
-        name: "git.acceptAllBoth"
-        onTriggered: conflictBlocks.acceptAllBoth()
     }
 
     Command {

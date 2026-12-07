@@ -310,13 +310,14 @@ Changes**, **Compare Changes** (the two sides of that block side by side)
 and **Merge Editor**. Each block is also marked in red from its first marker
 to its last, in the gutter and in the minimap.
 
-The same is in **Edit**, and in the editor's right-click menu while the
-caret is inside a block: Accept Current / Incoming / Both Changes act on the
-block at the caret, in one undo step; **Accept All Current / Incoming /
-Both Changes** on every block of the file, in one undo step. **Navigate >
-Next Conflict / Previous Conflict** (⌥F8, ⌥⇧F8) go from block to block,
-round the end; the status bar counts the document's blocks ("2
-conflicts"), a click goes to the next.
+The editor's right-click menu offers Accept Current / Incoming / Both
+Changes while the caret is inside a block, each acting on that block in one
+undo step; **Accept All** is in the merge editor's bar. **Edit > Resolve in
+Merge Editor** shows while a merge, rebase, cherry-pick or revert is under
+way. **Navigate > Next Conflict /
+Previous Conflict** (⌥F8, ⌥⇧F8) go from block to block, round the end; the
+status bar counts the document's blocks ("2 conflicts"), a click goes to the
+next.
 
 Once the last block is gone, **Mark as Resolved** shows above the file's
 first line: it saves the document and stages it.
@@ -330,7 +331,8 @@ For a file with conflicts, Kode's merge editor shows **incoming** and
 under them.
 
 - Open it from the file's row in **Merge Changes** (the merge button), a
-  block's **Merge Editor** button, or **Edit > Resolve in Merge Editor**. A
+  block's **Merge Editor** button, or **Edit > Resolve in Merge Editor**
+  (shown while a merge, rebase, cherry-pick or revert is under way). A
   setting opens conflicted files there directly.
 - Each conflict has **Accept Incoming** and **Accept Current** above it, in
   its side. Accepting one, then the other, takes both, current first;
@@ -389,9 +391,8 @@ plugin never reads git's words to decide what happened.
 | Compare with HEAD | editor's right-click menu | |
 | Compare with Index | editor's right-click menu | |
 | Compare With… | editor's right-click menu | |
-| Accept Current / Incoming / Both Changes | Edit, editor's right-click menu (in a block) | |
-| Accept All Current / Incoming / Both Changes | Edit | |
-| Resolve in Merge Editor | Edit | |
+| Accept Current / Incoming / Both Changes | editor's right-click menu (in a block) | |
+| Resolve in Merge Editor | Edit (resolving conflicts) | |
 | Next / Previous Conflict | Navigate | ⌥F8 / ⌥⇧F8 |
 | The Git page | View > Sidebar Pages | ⌘2 |
 | Git Output | View > Panel Pages | |
